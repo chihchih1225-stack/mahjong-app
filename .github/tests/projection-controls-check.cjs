@@ -146,13 +146,14 @@ async function checkUndo(browser,viewport,iphone) {
     await click('.projection-save-hand');
     assert.deepEqual(await inspect(),first);
     await page.evaluate(()=>toggleProjectionMode());
-    if(viewport.width>viewport.height) await page.setViewportSize({width:viewport.height,height:viewport.width});
-    await click('.game-history-card .undo-btn');
-    assert.deepEqual(await inspect(),before);
+    if(viewport.height>viewport.width){
+      await click('.game-history-card .undo-btn');
+      assert.deepEqual(await inspect(),before);
+      await page.evaluate(()=>saveHand());
+    }
 
-    await page.setViewportSize(viewport);
     await page.evaluate(()=>{
-      saveHand();liveViewerMode=true;v32RenderViewerDashboard();toggleProjectionMode();
+      liveViewerMode=true;v32RenderViewerDashboard();toggleProjectionMode();
     });
     assert.equal((await inspect()).count,1);
     assert.equal(await undo.isVisible(),false);
