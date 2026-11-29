@@ -48,16 +48,16 @@ async function state(page,selector='#playerStats'){
     }) }
   },selector);
 }
-function seatsOk(st,list,layout=true){
+function seatsOk(st,list,layout=true,phone=false){
   assert.equal(st.children.length,4);
   const map=Object.fromEntries(st.children.map(c=>[c.pos,c]));
   for(const [i,pos] of ['top','left','right','bottom'].entries())assert.ok(map[pos]?.text.includes(list[i]),JSON.stringify(st));
   if(!layout) return map;
   assert.equal(st.display,'grid',JSON.stringify(st));
-  assert.equal(st.areas,'"top top" "left right" "bottom bottom"');
+  assert.equal(st.areas,phone?'". top top ." "left left right right" ". bottom bottom ."':'"top top" "left right" "bottom bottom"');
   const [top,left,right,bottom]=['top','left','right','bottom'].map(pos=>map[pos].box);
   const near=(a,b)=>Math.abs(a-b)<1;
-  assert.ok(near(top.w,st.box.w)&&near(bottom.w,st.box.w),JSON.stringify(st));
+  assert.ok(phone?near(top.w,left.w)&&near(bottom.w,right.w):near(top.w,st.box.w)&&near(bottom.w,st.box.w),JSON.stringify(st));
   assert.ok(near(top.b+st.rowGap,left.y)&&near(left.y,right.y)&&near(left.b+st.rowGap,bottom.y),JSON.stringify(st));
   assert.ok(near(left.r+st.gap,right.x)&&st.gap<=8,JSON.stringify(st));
   assert.ok(st.children.every(c=>c.position==='relative' && c.box.h>=35 && c.moneyBox.b<=c.box.b+1 && c.moneyBox.y>=c.box.y-1 && c.moneyBox.x>=c.box.x-1 && c.moneyBox.r<=c.box.r+1),JSON.stringify(st));
@@ -91,7 +91,8 @@ async function check(page,url,html){
   await recorder(page);
   seatsOk(await state(page,'#seatPicker'),['阿北','阿東','阿西','阿南'],false);
   await project(page);
-  const m=seatsOk(await state(page),['阿北','阿東','阿西','阿南']);
+  const phone=await page.evaluate(()=>isProjectionPhoneRecorder());
+  const m=seatsOk(await state(page),['阿北','阿東','阿西','阿南'],true,phone);
   assert.equal(m.left.money,'+$1,200');
   assert.ok(m.left.dealer && m.left.water==='92%');
   await page.locator('#playerStats .pos-right').click();
@@ -103,7 +104,7 @@ async function check(page,url,html){
     P=['阿北','阿西','新上桌的長名字','阿東'];seats=['阿西','新上桌的長名字','阿東','阿北'];recorderPlayer='阿北';
     dealer='阿西';repeats=2;balances={阿北:300,阿西:1600,新上桌的長名字:-1000,阿東:-900};renderGame();
   });
-  const next=seatsOk(await state(page),['新上桌的長名字','阿東','阿西','阿北']);
+  const next=seatsOk(await state(page),['新上桌的長名字','阿東','阿西','阿北'],true,phone);
   assert.ok(next.right.dealer && next.right.text.includes('莊・連2') && next.bottom.money==='+$300');
   await project(page);
   seatsOk(await state(page,'#seatPicker'),['新上桌的長名字','阿東','阿西','阿北'],false);

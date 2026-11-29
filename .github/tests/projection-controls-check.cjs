@@ -67,18 +67,25 @@ async function check(browser,viewport,iphone) {
     assert.match(dealerWinner['阿浩'],/^-160（8）$/);
     assert.equal(await page.evaluate(()=>calculateHandPayments()['阿浩']),-160);
 
+    const phone=await page.evaluate(()=>isProjectionPhoneRecorder());
     const placement=await page.evaluate(()=>{
       const matrix=document.querySelector('#cashflowMatrix'), last=document.querySelector('#projectionLatestHand');
       const save=document.querySelector('.projection-save-hand'), panel=document.querySelector('#projectionScorePanel');
       return {underMatrix:matrix.nextElementSibling===last && last.getBoundingClientRect().y>=matrix.getBoundingClientRect().bottom,
         latest:last.textContent, saveInside:save.getBoundingClientRect().bottom<=panel.getBoundingClientRect().bottom+1};
     });
-    assert.ok(placement.underMatrix && placement.saveInside,JSON.stringify(placement));
+    assert.ok((phone||placement.underMatrix) && placement.saveInside,JSON.stringify(placement));
     assert.equal(await page.locator('#v181LiveLatestPoint').isVisible(),false);
     const shell=await page.locator('#projectionScorePanel').evaluate(el=>({border:getComputedStyle(el).borderWidth,shadow:getComputedStyle(el).boxShadow}));
-    assert.deepEqual(shell,{border:'0px',shadow:'none'});
-    const [clock,ticker]=await Promise.all([page.locator('#gameTimeBar').boundingBox(),page.locator('#liveTickerWrap').boundingBox()]);
-    assert.ok(clock.x+clock.width<=ticker.x||clock.y+clock.height<=ticker.y,JSON.stringify({clock,ticker}));
+    if(phone){
+      assert.equal(await page.locator('#gameTimeBar').isVisible(),false);
+      assert.equal(await page.locator('#liveTickerWrap').isVisible(),false);
+      assert.match(await page.locator('#projectionPhoneLatest').textContent(),/飛帆 自摸 7 台/);
+    }else{
+      assert.deepEqual(shell,{border:'0px',shadow:'none'});
+      const [clock,ticker]=await Promise.all([page.locator('#gameTimeBar').boundingBox(),page.locator('#liveTickerWrap').boundingBox()]);
+      assert.ok(clock.x+clock.width<=ticker.x||clock.y+clock.height<=ticker.y,JSON.stringify({clock,ticker}));
+    }
     assert.match(placement.latest,/最新一筆：飛帆 自摸 7台.*（12）/);
 
     await click('#projectionScorePanel [data-proj-result="流局"]');
@@ -120,6 +127,23 @@ async function checkUndo(browser,viewport,iphone) {
     await click('#projectionScorePanel [data-proj-result="自摸"]');
     await click('#playerStats .pos-bottom');
     await click('#projectionTaiRow button[onclick="addTai(2)"]');
+    if(await page.evaluate(()=>isProjectionPhoneRecorder())){
+      const placement=await page.evaluate(()=>{
+        const seats=document.querySelector('.game-status-card'), panel=document.querySelector('#projectionScorePanel');
+        const a=seats.getBoundingClientRect(),b=panel.getBoundingClientRect();
+        const controls=[...document.querySelectorAll('#projectionExitBtn,.projection-phone-foot button,#projectionScorePanel button:not(#projectionPhoneFraud button),#playerStats .player-card')]
+          .map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {text:e.textContent.trim().slice(0,16),height:r.height,width:r.width,reachable:e.contains(hit),inside:r.bottom<=innerHeight+1&&r.right<=innerWidth+1};});
+        return {fits:a.right<=b.left&&b.width>a.width,scroll:panel.scrollHeight-panel.clientHeight,controls};
+      });
+      assert.ok(placement.fits&&placement.scroll<=1,JSON.stringify(placement));
+      assert.ok(placement.controls.every(c=>c.height>=44&&c.width>=44&&c.reachable&&c.inside),JSON.stringify(placement));
+      await click('.projection-pattern-row button');
+      await click('#projectionPhoneDetails [data-pattern="碰碰胡"]');
+      assert.match(await page.locator('#projectionPatternSummary').textContent(),/碰碰胡/);
+      await click('#projectionPhoneDetails [data-pattern="碰碰胡"]');
+      await click('.projection-phone-dialog-bar button');
+      assert.equal(await page.locator('#projectionPhoneDetails').isVisible(),false);
+    }
     await click('.projection-save-hand');
     const first=await inspect();
     assert.equal(first.count,1);
@@ -128,6 +152,18 @@ async function checkUndo(browser,viewport,iphone) {
     const firstLatest=await page.locator('#projectionLatestHand').textContent();
     assert.match(firstLatest,/學姐 自摸 2台/);
     assert.ok(await undo.isEnabled());
+    if(await page.evaluate(()=>isProjectionPhoneRecorder())){
+      assert.match(await page.locator('#projectionPhoneLatest').textContent(),/學姐 自摸 2 台/);
+      const matrixText=await page.locator('#cashflowMatrix').textContent();
+      await click('.projection-phone-foot button');
+      const details=page.locator('#projectionPhoneDetails');
+      assert.ok(await details.isVisible());
+      assert.equal(await details.locator('#projectionPhoneDetailsContent').textContent(),matrixText);
+      await page.goBack();
+      assert.equal(await details.isVisible(),false);
+      assert.ok(await page.locator('#game').evaluate(e=>e.classList.contains('projection-mode')));
+      assert.deepEqual(await inspect(),first);
+    }
 
     await click('#projectionScorePanel [data-proj-result="流局"]');
     await click('.projection-save-hand');
@@ -145,6 +181,16 @@ async function checkUndo(browser,viewport,iphone) {
     // verify the normal recorder control still works after leaving projection.
     await click('.projection-save-hand');
     assert.deepEqual(await inspect(),first);
+    if(await page.evaluate(()=>isProjectionPhoneRecorder())){
+      await click('#projectionScorePanel [data-proj-result="詐胡"]');
+      assert.ok(await page.locator('#projectionPhoneFraud button').isDisabled());
+      await click('#playerStats .pos-bottom');
+      await click('#projectionPhoneFraud button');
+      await click('#projectionPhoneDetails button[onclick="addFraudTai(\'飛帆\',2)"]');
+      assert.equal(await page.evaluate(()=>fraudTai['飛帆']),2);
+      assert.match(await page.locator('#projectionPhoneDetails').textContent(),/2 台/);
+      await click('.projection-phone-dialog-bar button');
+    }
     await page.evaluate(()=>toggleProjectionMode());
     if(viewport.height>viewport.width){
       await click('.game-history-card .undo-btn');
@@ -183,7 +229,7 @@ async function checkUndo(browser,viewport,iphone) {
         await check(webkitBrowser,{width,height},true);
         console.log('PASS WebKit touch',width,height);
       }
-      for(const [width,height] of [[844,390],[667,375],[390,844],[320,568]]){
+      for(const [width,height] of [[844,390],[667,375],[568,320],[390,844],[320,568]]){
         await checkUndo(webkitBrowser,{width,height},true);
         console.log('PASS WebKit touch recorder undo',width,height);
       }

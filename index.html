@@ -3202,6 +3202,9 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
   class="hidden"
 >
   <button id="projectionExitBtn" class="projection-exit-btn" type="button" onclick="toggleProjectionMode()">結束投屏</button>
+  <div id="projectionPhoneHeader" class="projection-phone-only">
+    <span id="projectionPhoneRound"></span><span id="projectionPhoneDealer"></span>
+  </div>
 
 
   <div id="gameTimeBar" class="game-timebar">
@@ -3286,6 +3289,10 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
       id="playerStats"
       class="player-stats"
     ></div>
+    <div class="projection-phone-only projection-phone-foot">
+      <div id="projectionPhoneLatest" aria-live="polite">最新一筆：尚未記錄</div>
+      <button type="button" onclick="openProjectionPhoneDetails('cashflow')">提款機</button>
+    </div>
 
 
   </div>
@@ -3310,13 +3317,24 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
       <button type="button" onclick="addTai(-1)">−1</button><button type="button" id="projectionTaiValue" onclick="resetTai()" aria-label="台數歸零" title="台數歸零">0 台</button>
       <button type="button" onclick="addTai(1)">+1</button><button type="button" onclick="addTai(2)">+2</button><button type="button" onclick="addTai(3)">+3</button>
     </div>
-    <div class="projection-pattern-row"><button type="button" onclick="togglePatterns()">＋ 特殊牌型</button><span id="projectionPatternSummary">未選</span></div>
+    <div class="projection-pattern-row"><button type="button" onclick="openProjectionPatterns()">＋ 特殊牌型</button><span id="projectionPatternSummary">未選</span></div>
+    <div id="projectionPhoneFraud" class="projection-phone-only" hidden>
+      <button type="button" onclick="openProjectionPhoneDetails('fraud')" disabled>設定各家詐胡台數</button>
+    </div>
     <div id="projectionCalcPreview" class="projection-calc-preview">選好結果與玩家後會顯示金額</div>
     <div class="projection-hand-actions">
       <button type="button" class="projection-save-hand" onclick="saveHand()">記錄這一把</button>
       <button type="button" id="projectionUndoHand" class="projection-undo-hand" onclick="undoHand()" disabled>撤銷這一筆</button>
     </div>
   </div>
+
+  <dialog id="projectionPhoneDetails" aria-labelledby="projectionPhoneDetailsTitle">
+    <div class="projection-phone-dialog-bar">
+      <h2 id="projectionPhoneDetailsTitle"></h2>
+      <button type="button" autofocus onclick="this.closest('dialog').close()">關閉</button>
+    </div>
+    <div id="projectionPhoneDetailsContent" class="cashflow-card"></div>
+  </dialog>
 
 
   <div class="card game-chart-card">
@@ -4580,7 +4598,9 @@ window.addEventListener('popstate',()=>{
   if(history.state?.mahjongBack)return
   const visible=sel=>[...document.querySelectorAll(sel)].filter(el=>el.getClientRects().length).at(-1)
   const dialog=visible('#appDialogBackdrop')
-  if(dialog){
+  const projectionDetails=document.querySelector('#projectionPhoneDetails[open]')
+  if(projectionDetails)projectionDetails.close()
+  else if(dialog){
     const cancel=dialog.querySelector('[data-action="cancel"]')
     if(cancel)cancel.click()
     else dialog.querySelector('[data-action="ok"]')?.click()
@@ -7394,6 +7414,9 @@ function syncPatterns(){
       ?`已選 ${selectedPatterns.length} 個`
       :''
   }
+
+  const projectionSummary=document.getElementById('projectionPatternSummary')
+  if(projectionSummary)projectionSummary.textContent=selectedPatterns.join('、')||'未選'
 
 
 }
@@ -11008,6 +11031,39 @@ function projectionPickResult(value){
   const source=[...document.querySelectorAll('#game .game-entry-card [data-result]')].find(btn=>btn.dataset.result===value)
   if(source) pickResult(source,value)
 }
+const projectionPhoneMedia=window.matchMedia?.('(orientation:landscape) and (max-width:1000px) and (max-height:520px) and (pointer:coarse)')
+function isProjectionPhoneRecorder(){
+  return !!projectionPhoneMedia?.matches&&!liveViewerMode&&document.querySelector('#game.projection-mode:not(.hidden)')!==null
+}
+function openProjectionPatterns(){
+  if(isProjectionPhoneRecorder())openProjectionPhoneDetails('patterns')
+  else togglePatterns()
+}
+function openProjectionPhoneDetails(kind){
+  if(!isProjectionPhoneRecorder())return
+  if(kind==='fraud'&&(result!=='詐胡'||!winner))return
+  if(kind==='patterns'&&result!=='胡牌'&&result!=='自摸')return
+  const dialog=document.getElementById('projectionPhoneDetails')
+  const title=document.getElementById('projectionPhoneDetailsTitle')
+  if(!dialog||dialog.open)return
+  const source=kind==='cashflow'?'cashflowMatrix':kind==='patterns'?'patternArea':'fraudVictims'
+  title.textContent=kind==='cashflow'?'誰是提款機・連打累計':kind==='patterns'?'特殊牌型（可複選）':'另外三家各幾台？'
+  dialog.dataset.source=source
+  refreshProjectionPhoneDetails()
+  dialog.showModal()
+}
+function refreshProjectionPhoneDetails(){
+  const dialog=document.getElementById('projectionPhoneDetails')
+  const content=document.getElementById('projectionPhoneDetailsContent')
+  const source=document.getElementById(dialog?.dataset.source||'')
+  if(!content||!source)return
+  const focusIndex=[...content.querySelectorAll('button')].indexOf(document.activeElement)
+  content.replaceChildren(...Array.from(source.childNodes,node=>node.cloneNode(true)))
+  if(focusIndex>=0)content.querySelectorAll('button')[focusIndex]?.focus({preventScroll:true})
+}
+projectionPhoneMedia?.addEventListener?.('change',()=>{
+  if(!projectionPhoneMedia.matches)document.querySelector('#projectionPhoneDetails[open]')?.close()
+})
 function syncProjectionScorePanel(){
   const panel=document.getElementById('projectionScorePanel'); if(!panel) return
   const undo=document.getElementById('projectionUndoHand')
@@ -11016,12 +11072,19 @@ function syncProjectionScorePanel(){
   const tv=document.getElementById('projectionTaiValue'); if(tv) tv.textContent=`${tai} 台`
   const tr=document.getElementById('projectionTaiRow'); if(tr) tr.classList.toggle('hidden',result==='流局'||result==='詐胡')
   const hint=document.getElementById('projectionScoreHint')
-  if(hint) hint.textContent=result==='流局'?'流局不用選玩家':result==='詐胡'?(winner?`${winner} 詐胡`:'點左上座位選詐胡者'):result==='自摸'?(winner?`${winner} 自摸`:'點左上座位選自摸者'):!winner?'點左上座位選胡牌者':!discarder?`${winner} 胡・再點放槍者`:`${winner} 胡・${discarder} 放槍`
+  if(hint) hint.textContent=result==='流局'?'流局不用選玩家':result==='詐胡'?(winner?`${winner} 詐胡`:'點座位選詐胡者'):result==='自摸'?(winner?`${winner} 自摸`:'點座位選自摸者'):!winner?'點座位選胡牌者':!discarder?`${winner} 胡・再點放槍者`:`${winner} 胡・${discarder} 放槍`
+  const round=document.getElementById('projectionPhoneRound'), dealerLabel=document.getElementById('projectionPhoneDealer')
+  if(round)round.textContent=`${getRoundName(roundIndex)}・第 ${hands.length+1} 把`
+  if(dealerLabel)dealerLabel.textContent=dealer?`莊家 ${dealer}${repeats>0?'・連'+repeats:''}`:'尚未選莊家'
+  const fraud=document.getElementById('projectionPhoneFraud')
+  if(fraud){fraud.hidden=result!=='詐胡';fraud.querySelector('button').disabled=!winner}
+  if(document.querySelector('#projectionPhoneDetails[open][data-source="fraudVictims"]'))refreshProjectionPhoneDetails()
   const ps=document.getElementById('projectionPatternSummary'); if(ps) ps.textContent=selectedPatterns?.length?selectedPatterns.join('、'):'未選'
   const cp=document.getElementById('projectionCalcPreview'), src=document.getElementById('calculationPreview')
   if(cp&&src){
     // 複製計分預覽 DOM，保留每位玩家的獨立行列與金額顏色；不重新解析字串。
     cp.replaceChildren(...Array.from(src.childNodes,node=>node.cloneNode(true)))
+    cp.dataset.phoneDealer=result==='自摸'?(cp.querySelector('.v38-dealer-tai')?.textContent||''):''
     if(!cp.textContent.trim()) cp.textContent='選好結果與玩家後會顯示金額'
   }
 }
@@ -11033,6 +11096,7 @@ function toggleProjectionMode(){
   const entering=!game.classList.contains('projection-mode')
   const viewerProjection=!!liveViewerMode
   game.classList.toggle('projection-mode',entering)
+  if(!entering)document.querySelector('#projectionPhoneDetails[open]')?.close()
   if(entering) syncProjectionScorePanel()
   if(viewerProjection){
     const stats=document.getElementById('playerStats')
@@ -12743,7 +12807,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V189'
+  const APP_VERSION='V190'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -13958,6 +14022,8 @@ function v181RefreshLatestPoint(){
   const label=last?('最新一筆：'+(last.winner||'')+' '+last.result+' '+Number(last.tai||0)+'台 '+(payerDetails||point)):'最新一筆：尚未記錄';
   const el=document.getElementById('projectionLatestHand');
   if(el) el.textContent=label;
+  const phoneLatest=document.getElementById('projectionPhoneLatest');
+  if(phoneLatest)phoneLatest.textContent=last?`最新一筆：${[last.winner,last.result,last.result==='胡牌'||last.result==='自摸'?Number(last.tai||0)+' 台':''].filter(Boolean).join(' ')}`:'最新一筆：尚未記錄';
   let live=document.getElementById('v181LiveLatestPoint');
   const host=document.querySelector('#game .game-status-card .live-head');
   if(host){
@@ -14459,6 +14525,138 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
 @media(orientation:portrait) and (max-width:600px){
   #game .projection-hand-actions{grid-template-columns:minmax(0,1fr)}
   #game .projection-undo-hand{min-height:44px}
+}
+</style>
+<style id="v190-phone-projection">
+#game .projection-phone-only{display:none}
+#projectionPhoneDetails{
+  box-sizing:border-box;width:min(620px,calc(100% - 2 * max(16px,env(safe-area-inset-left),env(safe-area-inset-right))));
+  max-height:calc(100dvh - 2 * max(12px,env(safe-area-inset-top),env(safe-area-inset-bottom)));
+  border:1px solid #eadcf0;border-radius:20px;padding:0 14px 12px;background:#fffaf8;color:#3e304b;
+  box-shadow:0 20px 60px #24153455;overflow:auto;overscroll-behavior:contain;
+}
+#projectionPhoneDetails::backdrop{background:#211735ae}
+.projection-phone-dialog-bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fffaf8;padding:8px 0}
+.projection-phone-dialog-bar h2{font-size:18px;margin:0}
+#projectionPhoneDetails button{min-height:44px;min-width:44px;touch-action:manipulation}
+.projection-phone-dialog-bar button{border:0;border-radius:12px;padding:0 14px;background:#efe6fa;color:#524067;font-weight:800;font-size:15px}
+#projectionPhoneDetailsContent{margin:0;padding:0;border:0;box-shadow:none;background:none;height:auto!important}
+#projectionPhoneDetailsContent .cashflow-scroll{overflow:auto}
+#projectionPhoneDetailsContent .cashflow-table :is(th,td){font-size:14px;padding:7px 5px;white-space:normal;overflow-wrap:anywhere}
+#projectionPhoneDetailsContent .cashflow-note{font-size:13px}
+#projectionPhoneDetailsContent .pattern-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:8px}
+#projectionPhoneDetailsContent .pattern{font-size:16px}
+#projectionPhoneDetailsContent .fraud-victim{padding:6px 8px;margin:4px 0}
+@media (orientation:landscape) and (max-width:1000px) and (max-height:520px) and (pointer:coarse){
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode){
+    --phone-left:max(10px,env(safe-area-inset-left));--phone-right:max(10px,env(safe-area-inset-right));
+    --phone-top:max(6px,env(safe-area-inset-top));--phone-bottom:max(8px,env(safe-area-inset-bottom));
+    background:#282038!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) :is(#gameTimeBar,#liveTickerWrap,.game-cashflow-card,.game-status-card>.live-head){display:none!important}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionPhoneHeader{
+    position:absolute;top:var(--phone-top);left:var(--phone-left);right:calc(var(--phone-right) + 112px);height:44px;
+    display:flex;align-items:center;gap:8px;color:#fff;font-size:16px;font-weight:800;white-space:nowrap;min-width:0;
+  }
+  #projectionPhoneRound,#projectionPhoneDealer{background:#453555;border:1px solid #634e76;border-radius:11px;padding:6px 9px}
+  #projectionPhoneDealer{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionExitBtn{
+    top:var(--phone-top)!important;right:var(--phone-right)!important;width:104px!important;min-width:104px!important;
+    height:44px!important;min-height:44px!important;font-size:15px!important;border-radius:12px!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) :is(.game-status-card,.projection-score-panel){
+    top:calc(var(--phone-top) + 49px)!important;bottom:var(--phone-bottom)!important;height:auto!important;
+    width:auto!important;max-height:none!important;border-radius:16px!important;box-sizing:border-box!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .game-status-card{
+    left:var(--phone-left)!important;right:calc(60% + 5px)!important;padding:8px!important;gap:6px!important;
+    background:#fff8f4!important;border:1px solid #eadbf0!important;box-shadow:none!important;overflow:auto!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .game-status-card>#playerStats{
+    flex:1 1 auto;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-template-rows:repeat(3,minmax(52px,1fr))!important;
+    grid-template-areas:". top top ." "left left right right" ". bottom bottom ."!important;gap:5px!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .player-card{
+    min-height:52px!important;height:auto!important;width:100%!important;align-self:stretch!important;max-height:none!important;
+    padding:3px!important;border-radius:11px!important;touch-action:manipulation;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .player-card.dealer-seat{border:2px solid #c65372!important}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .player-name{
+    font-size:clamp(15px,2.2vw,20px)!important;line-height:1.05!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .current-money{
+    font-size:clamp(16px,2.35vw,22px)!important;line-height:1.05!important;letter-spacing:-.02em;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .player-wind{font-size:11px!important;line-height:1!important}
+  #game #playerStats .player-wind .player-pick-tag{margin-left:2px}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-phone-foot{
+    display:flex;align-items:center;gap:6px;flex:0 0 auto;min-width:0;
+  }
+  #projectionPhoneLatest{flex:1;min-width:0;color:#573c5f;font-size:14px;line-height:1.22;font-weight:760;overflow-wrap:anywhere}
+  #game .projection-phone-foot>button,#game #projectionPhoneFraud>button{
+    min-height:44px;border:1px solid #dac8ea;border-radius:11px;padding:4px 9px;background:#f0e7fa;color:#4b3465;
+    white-space:nowrap;font-size:15px;font-weight:800;touch-action:manipulation;
+  }
+  #game #projectionPhoneFraud>button:disabled{opacity:.55}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-score-panel{
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:44px 44px 44px minmax(28px,1fr) 46px;
+    left:calc(40% + 5px)!important;right:var(--phone-right)!important;background:#f5edf9!important;
+    border:1px solid #dfcce8!important;padding:6px!important;gap:4px 6px!important;overflow:auto!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-score-panel:has(#projectionTaiRow.hidden){
+    grid-template-rows:44px 44px minmax(28px,1fr) 46px;
+  }
+  #game #projectionScorePanel .projection-result-row{grid-area:1/1/2/-1}
+  #game #projectionScorePanel .projection-tai-row{grid-area:2/1/3/-1}
+  #game #projectionScorePanel .projection-score-title{grid-area:3/1;min-width:0;overflow:hidden}
+  #game #projectionScorePanel .projection-pattern-row{grid-area:3/2;min-width:0;justify-content:flex-end}
+  #game #projectionScorePanel #projectionCalcPreview{grid-area:4/1/5/-1}
+  #game #projectionScorePanel .projection-hand-actions{grid-area:5/1/6/-1}
+  #game #projectionScorePanel:has(#projectionTaiRow.hidden) .projection-score-title{grid-area:2/1}
+  #game #projectionScorePanel:has(#projectionTaiRow.hidden) #projectionCalcPreview{grid-area:3/1/4/-1}
+  #game #projectionScorePanel:has(#projectionTaiRow.hidden) .projection-hand-actions{grid-area:4/1/5/-1}
+  #game #projectionScorePanel #projectionPhoneFraud{grid-area:2/2}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-score-title> b{display:none}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) :is(#projectionScoreHint,#projectionPatternSummary){
+    color:#604a70!important;font-size:14px!important;line-height:1.18;
+  }
+  #game #projectionScoreHint{white-space:normal}
+  #game #projectionPatternSummary{max-width:72px}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) :is(.projection-result-row,.projection-tai-row){gap:5px!important}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) :is(.projection-result-row,#projectionTaiRow,.projection-pattern-row) button{
+    height:44px!important;min-height:44px!important;font-size:clamp(16px,2.25vw,19px)!important;border-radius:11px!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-score-panel:has(#projectionTaiRow.hidden) .projection-pattern-row{display:none!important}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionPhoneFraud:not([hidden]){display:block}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionCalcPreview{
+    min-height:0!important;max-height:none!important;white-space:normal!important;
+    padding:3px 6px!important;background:#fffdfb!important;color:#493655!important;font-size:14px!important;line-height:1.14!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionCalcPreview:has(.payment-preview-row){
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:1px 6px!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionCalcPreview .v32-preview-head{
+    grid-area:1/1;font-weight:800;margin:0!important;padding:0!important;border:0!important;
+  }
+  #game #projectionCalcPreview::before{content:attr(data-phone-dealer);grid-area:1/2;text-align:right;font-size:12px;font-weight:750;color:#6d476d}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionCalcPreview .payment-preview-row{
+    padding:1px 0!important;gap:2px 3px!important;font-size:inherit!important;align-items:start!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionCalcPreview .payment-preview-amount{font-size:inherit!important}
+  #game #projectionCalcPreview .payment-preview-player{display:block!important}
+  #game #projectionCalcPreview .payment-preview-player> b{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+  #game #projectionCalcPreview .v38-dealer-tai,#game #projectionScorePanel:not(:has(#projectionTaiRow.hidden)) #projectionCalcPreview .v32-preview-sub{display:none!important}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-hand-actions{gap:8px}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-hand-actions .projection-save-hand{
+    height:46px!important;min-height:46px!important;background:#52406f!important;font-size:18px!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-undo-hand{min-height:44px;font-size:15px}
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #recorderSyncStatus:not([hidden]){
+    bottom:auto;top:var(--phone-top);right:calc(var(--phone-right) + 112px);width:auto;max-width:38vw;padding:3px 6px;font-size:13px;
+  }
+  #game:has(#recorderSyncStatus:not([hidden])) #projectionPhoneHeader{right:calc(var(--phone-right) + 112px + 39vw)!important}
+  #game #recorderSyncStatus button:not([hidden]){min-height:36px}
 }
 </style>
 </body>
