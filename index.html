@@ -2513,6 +2513,20 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 .v1852-compare-table .v1852-negative{color:#c36b7d}
 .v1852-compare-note{font-size:11px;margin-top:10px;line-height:1.6}
 .v1852-compare-table .v1852-empty{text-align:center;padding:18px 6px}
+#roomDashboard select{min-width:0;max-width:100%}
+.v1852-compare-controls select{min-width:0}
+.v1852-compare-table td:nth-child(n+3){white-space:normal;overflow-wrap:anywhere}
+.v188-pair-link{display:inline;min-height:36px;width:auto;padding:4px 0;border:0;background:transparent;color:#425e86;text-align:left;font-size:inherit;font-weight:850;overflow-wrap:anywhere}
+.v188-series-head{position:sticky;top:0;z-index:10;display:grid;grid-template-columns:minmax(0,1fr) max-content auto;align-items:center;gap:8px;background:#fffaf7;padding:8px 0 12px;border-bottom:1px solid var(--line)}
+.v188-series-head h2{font-size:clamp(15px,4vw,20px);margin:0;overflow-wrap:anywhere}
+.v188-series-head button{width:auto;white-space:nowrap}
+.v188-series-head .session-back-btn{width:auto;border:0;border-radius:999px;padding:8px 10px;background:#eef3ff;color:#4b5e83;font-weight:850}
+.v188-legs{margin-top:12px}
+.v188-legs summary{cursor:pointer;font-weight:800;padding:10px 0}
+.v188-leg{margin-top:7px;text-align:left;font-size:13px}
+#v188PairModal{align-items:flex-start;overflow-y:auto;overscroll-behavior:contain}
+#v188PairModal .v188-pair-detail{max-width:680px;margin:0 auto;min-width:0}
+.v188-live-jump{width:auto;margin:6px 0;border:0;border-radius:10px;padding:6px 10px;background:#eaf2fc;color:#37577c;font-weight:850}
 @media(max-width:390px){.v1852-compare-table{font-size:11px}.v1852-compare-table td{padding:11px 2px}}
 </style>
 </head>
@@ -2671,7 +2685,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
     <div class="room-dashboard-header">
       <div class="room-dashboard-identity"><div class="muted">ROOM</div><h2 id="roomDashboardTitle" style="margin:3px 0 0"></h2><div id="roomInviteCodeDisplay" class="muted" style="margin-top:5px"></div></div>
       <div class="room-dashboard-actions">
-        <button class="nav-action" onclick="refreshCurrentRoom()">↻ 重新整理</button><button class="nav-action" onclick="show('home')">⌂ 回到首頁</button>
+        <button class="nav-action" onclick="refreshCurrentRoom()">↻ 更新房間</button><button class="nav-action" onclick="show('home')">⌂ 回到首頁</button>
         <button id="deleteRoomBtn" class="link hidden" style="color:#b94f5f;background:#fff0f2" onclick="deleteCurrentRoom()">刪除房間</button>
       </div>
     </div>
@@ -2695,7 +2709,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 
 
   <div class="card room-protected">
-    <div class="toprow"><h2>📡 即時牌局</h2><button class="link" onclick="syncCurrentRoomLiveSession()">重新整理</button></div>
+    <div class="toprow"><h2>📡 即時牌局</h2><button class="link" onclick="syncCurrentRoomLiveSession()">更新直播</button></div>
     <div id="roomLiveSession"><div class="muted">正在確認目前是否有進行中的牌局…</div></div>
   </div>
 
@@ -2744,7 +2758,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 
 
   <div class="card room-protected">
-    <div class="toprow"><div><h2>⚔️ 同桌戰績</h2><div class="room-stat-help">選一位對手，看看你們同桌時誰的表現更好</div></div></div>
+    <div class="toprow"><div><h2>⚔️ 同桌戰績</h2><div class="room-stat-help">選一位玩家，看他和各位同桌的戰績。點對手可看共同牌局。</div></div></div>
     <div id="roomPlayerVsPlayer"></div>
   </div>
 
@@ -2756,7 +2770,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 
 
   <div class="card room-protected">
-    <div class="toprow"><div><h2>🧾 歷史牌局</h2><div class="room-stat-help">每一將都有跡可循，隨時回頭查看當時的完整戰績</div></div><span id="roomSessionCount" class="muted"></span></div>
+    <div class="toprow"><div><h2>🧾 歷史牌局</h2><div class="room-stat-help">列出房間全部紀錄，方便找回單將和連打</div></div><span id="roomSessionCount" class="muted"></span></div>
     <div id="roomHistory" class="muted"></div>
   </div>
 
@@ -2780,7 +2794,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
       <h2>新的牌局</h2>
 
 
-      <button class="nav-action" onclick="show('home')">⌂ 回到首頁</button>
+      <button id="setupBackBtn" class="nav-action" onclick="v188BackFromSetup()">⌂ 回到首頁</button>
 
 
     </div>
@@ -3063,7 +3077,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
       </h2>
 
 
-      <button class="nav-action" onclick="show('setup')">← 返回上一頁</button>
+      <button id="seatBackBtn" class="nav-action" onclick="v188BackFromSeat()">← 返回上一頁</button>
 
 
     </div>
@@ -3816,7 +3830,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 
   <button class="primary" onclick="continueNextMatch()">🀄 繼續下一將・可換人</button>
   <button class="finish" style="margin-top:10px" onclick="showSeriesSettlement()">💰 今天結束・總結算</button>
-  <button class="secondary" style="margin-top:8px" onclick="showTodaySummary()">🏁 查看今日總結</button>
+  <button class="secondary" style="margin-top:8px" onclick="showTodaySummary()">🏁 查看本房今日戰績</button>
   <button class="secondary" style="margin-top:8px" onclick="returnToCurrentRoom()">← 返回房間</button>
   <button class="secondary" style="margin-top:8px" onclick="show('home')">⌂ 回到首頁</button>
 
@@ -4543,8 +4557,66 @@ function show(id){
 
   window.scrollTo(0,0)
   updatePageUtilityBar(id)
+  v188SyncBrowserBack(id)
+}
 
+let v188SilentBack=false
+function v188ArmBrowserBack(){
+  if(history.state?.mahjongBack)return
+  try{history.pushState({...history.state,mahjongBack:true},'')}catch(e){}
+}
+function v188SyncBrowserBack(id){
+  if(v188SilentBack)return
+  if(id==='home'||id==='auth'){
+    if(history.state?.mahjongBack){v188SilentBack=true;history.back()}
+  }else v188ArmBrowserBack()
+}
+window.addEventListener('popstate',()=>{
+  const section=currentVisibleSectionId()
+  if(v188SilentBack){v188SilentBack=false;v188SyncBrowserBack(section);return}
+  if(history.state?.mahjongBack)return
+  const visible=sel=>[...document.querySelectorAll(sel)].filter(el=>el.getClientRects().length).at(-1)
+  const dialog=visible('#appDialogBackdrop')
+  if(dialog){
+    const cancel=dialog.querySelector('[data-action="cancel"]')
+    if(cancel)cancel.click()
+    else dialog.querySelector('[data-action="ok"]')?.click()
+  }else{
+    const layer=visible('[data-v188-layer],#roomMemberStatsModal,#v132EditSessionModal,#finishModal,#seriesSettlementModal,#todaySummaryModal,#v113DebugModal')
+    if(layer){if(layer.dataset.v188Layer)v188CloseLayer(layer);else layer.querySelector('.modal-close-round')?.click()}
+    else if(section==='roomDashboard')show('home')
+    else if(section==='setup')v188BackFromSetup()
+    else if(section==='seat')v188BackFromSeat()
+    else if(section==='dealerSetup')show('seat')
+    else if(section==='midgameSetup')show('setup')
+    else if(section==='nextMatchSetup')show('done')
+    else if(section==='game'&&document.getElementById('game')?.classList.contains('projection-mode'))toggleProjectionMode()
+    else if(section==='game'&&liveViewerMode)exitLiveViewer()
+    else if(section==='game')uiAlert('這場計分還沒結束，請使用計分畫面上的按鈕。','牌局進行中')
+    else if(section==='final')show('setup')
+    else if(section==='done')returnToCurrentRoom()
+  }
+  v188SyncBrowserBack(currentVisibleSectionId())
+})
 
+function v188OpenLayer(el,parent=null){
+  el.dataset.v188Layer='1'
+  el.v188Parent=parent
+  el.v188ReturnFocus=document.activeElement
+  el.v188ScrollY=window.scrollY
+  if(parent){el.v188ParentY=parent.scrollTop;parent.classList.add('hidden')}
+  document.body.appendChild(el)
+  el.querySelectorAll('[data-v188-close]').forEach(b=>b.onclick=()=>v188CloseLayer(el))
+}
+function v188CloseLayer(el){
+  if(!el?.isConnected)return
+  const parent=el.v188Parent
+  el.remove()
+  if(parent?.isConnected){
+    parent.classList.remove('hidden');parent.scrollTop=el.v188ParentY||0
+    if(parent.v188NeedsRefresh)void parent.v188Refresh?.()
+  }else if(Number.isFinite(el.v188ScrollY))window.scrollTo({top:el.v188ScrollY,behavior:'instant'})
+  if(el.v188ReturnFocus?.isConnected)el.v188ReturnFocus.focus({preventScroll:true})
 }
 
 
@@ -4563,7 +4635,7 @@ function updatePageUtilityBar(id=currentVisibleSectionId()){
     bar.className='page-utility-bar'
     document.body.appendChild(bar)
   }
-  const refreshable=['home','roomDashboard','setup','seat','dealerSetup','game','final'].includes(id)
+  const refreshable=['home','seat','game','final'].includes(id)
   if(!refreshable){bar.classList.add('hidden');bar.innerHTML='';return}
   bar.classList.remove('hidden')
   bar.innerHTML=`<button type="button" class="utility-refresh" onclick="refreshCurrentPage()" aria-label="重新整理目前頁面">↻</button>`
@@ -5223,6 +5295,9 @@ function startGame(){
 
 
   ensureAppData()
+  // All supported new-game entry points explicitly clear or decline to replace an
+  // existing checkpoint. A stale setup screen must never overwrite it.
+  if(getActiveGame()){resumeActiveGame();return}
   sessionSaved=false
   const roomName=(document.getElementById('room').value||'').trim()
   if(!roomName){ alert('請輸入房間名稱'); return }
@@ -8664,6 +8739,7 @@ function v183ConfirmNextMatch(keepPlayers=false){
   const nextPlayers=keepPlayers?[...P]:P.map(n=>n===leaving?joining:n)
   if(new Set(nextPlayers).size!==4){alert('同一將不能有重複玩家。');return}
   const previousPlayers=[...P]
+  const previousLeg={...activeGameSnapshot(),resumeStage:'done'}
   // Keep an in-memory rollback of every value changed before localStorage succeeds.
   // A failed write must not erase the just-finished game or tonight's balances.
   const before={
@@ -8740,6 +8816,7 @@ function v183ConfirmNextMatch(keepPlayers=false){
   try{
     const pending=activeGameSnapshot()
     pending.resumeStage='seat'
+    pending.previousLeg=previousLeg
     pending.dealer=''
     pending.seats=[]
     localStorage.setItem(ACTIVE_GAME_KEY,JSON.stringify(pending))
@@ -8756,6 +8833,24 @@ function v183ConfirmNextMatch(keepPlayers=false){
   document.getElementById('confirmSeatBtn')?.classList.add('hidden')
   renderResumeGameCard()
   show('seat')
+}
+
+function v188BackFromSeat(){
+  const pending=getActiveGame()
+  if(pending?.resumeStage!=='seat'){show('setup');return}
+  const previous=pending.previousLeg
+  // Older checkpoints cannot recover the previous lineup. Leave them intact.
+  if(!previous||previous.seriesId!==pending.seriesId||previous.currentRoomId!==pending.currentRoomId){show('home');return}
+  if(pending.accountId&&pending.accountId!==pbAuth?.record?.id)return
+  try{localStorage.setItem(ACTIVE_GAME_KEY,JSON.stringify(previous))}
+  catch(e){alert('此裝置暫時無法保存。原本的連打進度仍保留。');return}
+  resumeActiveGame()
+  continueNextMatch()
+  const leaving=previous.P.find(p=>!pending.P.includes(p)),joining=pending.P.find(p=>!previous.P.includes(p))
+  if(leaving&&joining){
+    const l=document.getElementById('nextMatchLeaving'),j=document.getElementById('nextMatchJoining')
+    if(l&&j){l.value=leaving;j.value=joining;v183UpdateNextMatchOptions()}
+  }
 }
 
 
@@ -9511,6 +9606,7 @@ function aggregateSessions(sessions){
 function activeGameSnapshot(){
   return {
     savedAt:new Date().toISOString(), currentRoomId, P:[...P], seats:[...seats], selectedStake, mode,
+    accountId:pbAuth?.record?.id||'',tableNumber:currentTableNumber,preferredTableNumber:preferredNextTableNumber,
     balances:{...balances}, sessionOpeningBalances:{...sessionOpeningBalances}, seriesCashflowBase:JSON.parse(JSON.stringify(seriesCashflowBase||{})), seriesCashflowLedger:seriesCashflowLedger?JSON.parse(JSON.stringify(seriesCashflowLedger)):null, hands:JSON.parse(JSON.stringify(hands)), roundIndex, repeats, dealer,
     dealerSeatIndex, recorderPlayer, roundLeaders:[...roundLeaders], gameStartedAt, gameEndedAt,
     seriesId,seriesGameCount,seriesStartedAt,place:document.getElementById('place')?.value||'',
@@ -9544,7 +9640,8 @@ function renderResumeGameCard(){
 }
 function resumeActiveGame(){
   ensureAppData(); const g=getActiveGame(); if(!g){alert('目前沒有未完成牌局');return}
-  if(g.recorderSync?.owner&&g.recorderSync.owner!==pbAuth?.record?.id){
+  const owner=g.accountId||g.recorderSync?.owner
+  if(owner&&owner!==pbAuth?.record?.id){
     alert('請用原本記錄這場牌局的帳號繼續。');return
   }
   remoteSessionId=''
@@ -9552,6 +9649,8 @@ function resumeActiveGame(){
   remoteSessionClosingRequested=Boolean(g.gameEndedAt&&g.resumeStage==='game')
   recorderSyncNotice('','')
   currentRoomId=g.currentRoomId||''; P=g.P||[]; seats=g.seats||[...P]; selectedStake=g.selectedStake||selectedStake
+  currentTableNumber=Number(g.tableNumber||0);preferredNextTableNumber=Number(g.preferredTableNumber||0)
+  const place=document.getElementById('place');if(place)place.value=g.place||''
   currentRule=stakeRules[selectedStake]||currentRule; mode='detailed'; balances=g.balances||{}; sessionOpeningBalances=g.sessionOpeningBalances||Object.fromEntries((g.P||[]).map(n=>[n,0])); seriesCashflowBase=g.seriesCashflowBase||{}; seriesCashflowLedger=g.seriesCashflowLedger||null; hands=g.hands||[]
   roundIndex=g.roundIndex||0; repeats=g.repeats||0; dealer=g.dealer||''; dealerSeatIndex=g.dealerSeatIndex||0
   recorderPlayer=g.recorderPlayer||P[0]||''; roundLeaders=g.roundLeaders||[]; sessionSaved=false
@@ -9569,13 +9668,13 @@ function resumeActiveGame(){
   if(g.resumeStage==='seat'){
     // V183：換人後尚未抽位時，恢復到抽位頁而非錯誤地進入計分頁。
     dealer=''; seats=[]; drawPool=[]; drawTurn=0; drawAssignments={}; drawOrder=[]
+    v115CarryRecorder=g.previousLeg?.recorderPlayer||''
     const seatResult=document.getElementById('seatResult')
     if(seatResult) seatResult.innerHTML=''
     document.getElementById('confirmSeatBtn')?.classList.add('hidden')
     show('seat')
     return
   }
-  const place=document.getElementById('place');if(place)place.value=g.place||''
   initRecorderSync(g)
   renderGame(); v33StartGameClock(); show('game')
   retryRecorderSync()
@@ -9636,9 +9735,10 @@ let v149CustomFrom=''
 let v149CustomTo=''
 let v149RankingExpanded=false
 let v152LastRankingRows=[]
-function v150SyncCustomRange(){ const host=document.getElementById('v149CustomRangeHost'); if(!host)return; if(roomTimeFilter!=='custom'){host.innerHTML='';return} host.innerHTML=`<div id="v149CustomRange" class="v149-custom-range"><label class="v170-date-label" for="v149DateFrom">開始日期</label><input id="v149DateFrom" type="date" aria-label="開始日期" value="${escapeHtml(v149CustomFrom||'')}"><span class="v149-date-sep">～</span><label class="v170-date-label" for="v149DateTo">結束日期</label><input id="v149DateTo" type="date" aria-label="結束日期" value="${escapeHtml(v149CustomTo||'')}"><button type="button" class="nav-action" onclick="v149ApplyCustomRange()">套用</button></div>` }
+function v150SyncCustomRange(){ const host=document.getElementById('v149CustomRangeHost'); if(!host)return; if(roomTimeFilter!=='custom'){if(host.firstChild)host.innerHTML='';return} if(host.firstChild)return; host.innerHTML=`<div id="v149CustomRange" class="v149-custom-range"><label class="v170-date-label" for="v149DateFrom">開始日期</label><input id="v149DateFrom" type="date" aria-label="開始日期" value="${escapeHtml(v149CustomFrom||'')}"><span class="v149-date-sep">～</span><label class="v170-date-label" for="v149DateTo">結束日期</label><input id="v149DateTo" type="date" aria-label="結束日期" value="${escapeHtml(v149CustomTo||'')}"><button type="button" class="nav-action" onclick="v149ApplyCustomRange()">套用</button></div>` }
 let v1852SelectedPlace='__all__'
-function v1852SetPlaceFilter(value){v1852SelectedPlace=value;v149RankingExpanded=false;renderRoomDashboard(false)}
+function v188FilteredRoomSessions(sessions=roomSessions(currentRoomId)){return v1852FilterPlaces(filterSessionsByTime(sessions,roomTimeFilter))}
+function v1852SetPlaceFilter(value){v1852SelectedPlace=value;const el=document.getElementById('v1852PlaceFilter');if(el)el.value=value;v149RankingExpanded=false;renderRoomDashboard(false,true)}
 function v1852FilterPlaces(sessions){return v1852SelectedPlace==='__all__'?sessions:sessions.filter(ss=>(String(ss.place||'').trim()||'__missing__')===v1852SelectedPlace)}
 function v1852SyncPlaceFilter(allSessions){
   const select=document.getElementById('v1852PlaceFilter');if(!select)return
@@ -9647,9 +9747,9 @@ function v1852SyncPlaceFilter(allSessions){
   select.innerHTML='<option value="__all__">全部場地</option>'+places.map(p=>`<option value="${escapeHtml(p)}">${escapeHtml(p==='__missing__'?'未設定場地':p)}</option>`).join('')
   select.value=v1852SelectedPlace
 }
-function setRoomFilter(v){ roomTimeFilter=v; v149RankingExpanded=false; v150SyncCustomRange(); renderRoomDashboard() }
-function v149ToggleCustomRange(){ roomTimeFilter='custom'; v149RankingExpanded=false; v150SyncCustomRange(); renderRoomDashboard() }
-function v149ApplyCustomRange(){ const a=document.getElementById('v149DateFrom')?.value||'',b=document.getElementById('v149DateTo')?.value||''; if(!a||!b){alert('請選擇開始與結束日期');return} if(a>b){alert('開始日期不能晚於結束日期');return} v149CustomFrom=a;v149CustomTo=b;roomTimeFilter='custom';v149RankingExpanded=false;renderRoomDashboard() }
+function setRoomFilter(v){ roomTimeFilter=v; v149RankingExpanded=false; v150SyncCustomRange(); renderRoomDashboard(false,true) }
+function v149ToggleCustomRange(){ setRoomFilter('custom') }
+function v149ApplyCustomRange(){ const a=document.getElementById('v149DateFrom')?.value||'',b=document.getElementById('v149DateTo')?.value||''; if(!a||!b){alert('請選擇開始與結束日期');return} if(a>b){alert('開始日期不能晚於結束日期');return} v149CustomFrom=a;v149CustomTo=b;roomTimeFilter='custom';v149RankingExpanded=false;renderRoomDashboard(false,true) }
 function v149ToggleRankingMore(){v149RankingExpanded=!v149RankingExpanded;v152RenderRanking()}
 function filterSessionsByTime(sessions,filter){
   if(filter==='all') return sessions
@@ -9677,7 +9777,16 @@ async function refreshCurrentRoom(){
   await syncCurrentRoomMembers()
   renderRoomDashboard(false)
 }
-function openRoom(id){ document.getElementById('roomHistorySyncStatus')?.remove();currentRoomId=id; roomTimeFilter='all'; show('roomDashboard') }
+function openRoom(id){
+  if(id!==currentRoomId||v188RoomRenderedId!==id){
+    document.getElementById('roomHistorySyncStatus')?.remove()
+    roomTimeFilter='all';v1852SelectedPlace='__all__';v149CustomFrom='';v149CustomTo=''
+    const host=document.getElementById('v149CustomRangeHost');if(host)host.innerHTML=''
+    v1852ComparisonPlayer='';v188HistoryLimit=3;v149RankingExpanded=false
+    document.getElementById('roomCashflow')?.replaceChildren()
+  }
+  currentRoomId=id;show('roomDashboard')
+}
 async function deleteCurrentRoom(){
   ensureAppData()
   if(!await applyRoomOwnerControls()){ alert('只有房主可以刪除房間。'); return }
@@ -9718,12 +9827,13 @@ async function deleteSessionById(id){
     const savedAfterDelete=safeParseStored(STORAGE_KEY)
     if(savedAfterDelete) appData=normalizeAppData(savedAfterDelete)
     const modal=document.getElementById('sessionDetailModal')
-    if(modal) modal.remove()
     if(remote && (ss.roomId||currentRoomId)){
       try{ await v37LoadSharedRoomHistory(ss.roomId||currentRoomId) }catch(e){ console.warn('V79：刪除後重新載入歷史失敗',e) }
     }
     renderHomeDashboard()
-    renderRoomDashboard()
+    renderRoomDashboard(false)
+    if(modal?.v188Parent)modal.v188Parent.v188NeedsRefresh=true
+    if(modal)v188CloseLayer(modal)
   }catch(e){
     alert('刪除牌局失敗：'+(e.message||'你可能不是這場牌局的紀錄者'))
   }
@@ -9748,6 +9858,8 @@ async function createRoomPrompt(){
 }
 async function quickStartGame(){
   ensureAppData(); if(!await guardNewGame()) return; currentRoomId=''
+  v188SetupOrigin=''
+  document.getElementById('setupBackBtn').textContent='⌂ 回到首頁'
   document.getElementById('roomPlayerPicker')?.classList.add('hidden')
   document.getElementById('room').value=''
   ;[1,2,3,4].forEach(i=>{ const el=document.getElementById('player'+i); if(el) el.value=(i===1?(appData.profile?.name||''):'') })
@@ -9756,10 +9868,17 @@ async function quickStartGame(){
 async function startFromCurrentRoom(){
   ensureAppData(); if(!await guardNewGame()) return; const r=appData.rooms.find(x=>x.id===currentRoomId)
   if(!r) return show('home')
+  v188SetupOrigin=r.id
+  document.getElementById('setupBackBtn').textContent='← 返回房間'
   document.getElementById('room').value=r.name
   ;[1,2,3,4].forEach(i=>{ const el=document.getElementById('player'+i); if(el) el.value='' })
   show('setup')
   await loadV35RoomPlayerPicker(currentRoomId)
+}
+let v188SetupOrigin=''
+function v188BackFromSetup(){
+  if(v188SetupOrigin&&appData?.rooms.some(r=>r.id===v188SetupOrigin)){currentRoomId=v188SetupOrigin;show('roomDashboard')}
+  else show('home')
 }
 function roomTrendChartHtml(sessions){
   if(!sessions||!sessions.length) return '<div class="career-note">這個期間還沒有牌局紀錄，完成牌局後就會開始產生房間走勢。</div>'
@@ -9778,8 +9897,10 @@ function roomTrendChartHtml(sessions){
     points.push({label,fullLabel:`${label} ${time}`,values:{...cumulative}})
   })
   const W=680,H=290,pad={l:54,r:18,t:24,b:48}
-  const vals=points.flatMap(pt=>players.map(p=>Number(pt.values[p]||0)))
-  let maxAbs=Math.max(100,...vals.map(v=>Math.abs(v))); maxAbs=Math.ceil(maxAbs/100)*100
+  let maxAbs=100
+  for(const pt of points)for(const value of Object.values(pt.values))maxAbs=Math.max(maxAbs,Math.abs(value))
+  maxAbs=Math.ceil(maxAbs/100)*100
+  const dotStep=Math.max(1,Math.ceil(points.length/80))
   const x=i=>pad.l+(points.length===1?0:(W-pad.l-pad.r)*i/(points.length-1))
   const y=v=>pad.t+(H-pad.t-pad.b)*(maxAbs-v)/(maxAbs*2)
   const colors=['#6caa8b','#cf7f91','#8aa8cf','#b394cf','#d4a65a','#65aeb2','#d28a62','#829c67']
@@ -9791,7 +9912,7 @@ function roomTrendChartHtml(sessions){
   players.forEach((p,pi)=>{
     const path=points.map((pt,i)=>`${i?'L':'M'} ${x(i).toFixed(1)} ${y(pt.values[p]||0).toFixed(1)}`).join(' ')
     svg+=`<path d="${path}" fill="none" stroke="${colors[pi%colors.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
-    points.forEach((pt,i)=>svg+=`<circle cx="${x(i)}" cy="${y(pt.values[p]||0)}" r="3.2" fill="${colors[pi%colors.length]}"><title>${pt.fullLabel}・${p} ${Number(pt.values[p]||0)>=0?'+':''}$${Number(pt.values[p]||0).toLocaleString()}</title></circle>`)
+    points.forEach((pt,i)=>{if(i%dotStep===0||i===points.length-1)svg+=`<circle cx="${x(i)}" cy="${y(pt.values[p]||0)}" r="3.2" fill="${colors[pi%colors.length]}"><title>${pt.fullLabel}・${p} ${Number(pt.values[p]||0)>=0?'+':''}$${Number(pt.values[p]||0).toLocaleString()}</title></circle>`})
   })
   svg+='</svg>'
   const legend=players.map((p,i)=>`<span><i class="trend-dot" style="background:${colors[i%colors.length]}"></i>${p}</span>`).join('')
@@ -10065,10 +10186,18 @@ async function v37RefreshCurrentRoomHistory(){
 
 function v152RenderRanking(){
   const box=document.getElementById('roomRanking'),btn=document.getElementById('roomRankingMoreBtn');if(!box||!btn)return
-  const rows=Array.isArray(v152LastRankingRows)?v152LastRankingRows:[]
+  const level=v117RankingMode==='level'
+  let rows=Array.isArray(v152LastRankingRows)?v152LastRankingRows:[]
+  if(level){
+    const xp=v117AllTimeXpMap()
+    const names=[...new Set(roomSessions(currentRoomId).flatMap(ss=>(ss.players||Object.keys(sessionNets(ss))).map(canonicalPlayerName).filter(Boolean)))]
+    rows=names.map(name=>({name,...(xp[name]||v117LevelInfo(0))})).sort((a,b)=>b.level-a.level||(b.xp||0)-(a.xp||0)||a.name.localeCompare(b.name,'zh-Hant'))
+  }
   const expanded=(v149RankingExpanded===true)
   const visible=expanded?rows:rows.slice(0,4)
-  box.innerHTML=visible.length?visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${x.sessions} 將・勝率 ${((Number(x.sessionWins||0)/Math.max(1,Number(x.sessions||0)))*100).toFixed(1)}%・平均 ${money(Math.round(Number(x.net||0)/Math.max(1,Number(x.sessions||0))))}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join(''):'這個期間還沒有牌局紀錄。'
+  const moneyBody=visible.length?visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${x.sessions} 將・勝率 ${((Number(x.sessionWins||0)/Math.max(1,Number(x.sessions||0)))*100).toFixed(1)}%・平均 ${money(Math.round(Number(x.net||0)/Math.max(1,Number(x.sessions||0))))}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join(''):'這個期間還沒有牌局紀錄。'
+  const body=level?(visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">生涯 ${Number(x.xp||0).toLocaleString()} XP</div></div><div class="v117-rank-level">Lv.${x.level}</div></div>`).join('')||'這個房間還沒有牌局紀錄。'):moneyBody
+  box.innerHTML=`<div class="v117-ranking-switch"><button type="button" class="${level?'':'active'}" onclick="v117SetRankingMode('money')">輸贏排行</button><button type="button" class="${level?'active':''}" onclick="v117SetRankingMode('level')">等級排行</button></div>${body}`
   const extra=Math.max(0,rows.length-4)
   btn.hidden=extra===0
   btn.classList.toggle('hidden',extra===0)
@@ -10287,11 +10416,11 @@ function roomCashflowOpponentNets(data,selected){
   }).filter(row=>row.won||row.lost)
     .sort((a,b)=>Math.abs(b.net)-Math.abs(a.net)||a.name.localeCompare(b.name,'zh-Hant'))
 }
-function v147RenderRoomCashflow(sessions,selectedName=''){
+function v147RenderRoomCashflow(sessions,selectedName='',rows=null,cachedData=null){
   const el=document.getElementById('roomCashflow')
   if(!el) return
-  const data=v147RoomCashflowData(sessions)
-  const names=aggregateSessions(sessions).map(x=>x.name).sort((a,b)=>a.localeCompare(b,'zh-Hant'))
+  const data=cachedData||v147RoomCashflowData(sessions)
+  const names=(rows||aggregateSessions(sessions)).map(x=>x.name).sort((a,b)=>a.localeCompare(b,'zh-Hant'))
   const selected=names.includes(selectedName)?selectedName:(names[0]||'')
   const netRows=roomCashflowOpponentNets(data,selected)
   const money=n=>'$'+Math.abs(n).toLocaleString('en-US')
@@ -10319,7 +10448,7 @@ function v147RenderRoomCashflow(sessions,selectedName=''){
   </div>
   <div class="room-cashflow-picker">
     <label for="roomCashflowPlayer">選擇要看的玩家</label>
-    <select id="roomCashflowPlayer" onchange="v147RenderRoomCashflow(filterSessionsByTime(roomSessions(currentRoomId),roomTimeFilter),this.value)">${names.map(n=>`<option value="${escapeHtml(n)}" ${n===selected?'selected':''}>${escapeHtml(n)}</option>`).join('')}</select>
+    <select id="roomCashflowPlayer">${names.map(n=>`<option value="${escapeHtml(n)}" ${n===selected?'selected':''}>${escapeHtml(n)}</option>`).join('')}</select>
   </div>
   <p class="room-cashflow-note">以下從 <b>${escapeHtml(selected)}</b> 的角度看。淨輸贏＝贏到的金額減掉輸掉的金額。</p>
   ${warn}
@@ -10327,20 +10456,27 @@ function v147RenderRoomCashflow(sessions,selectedName=''){
   ${netRows.some(x=>x.estimated)?empty('有些牌局缺少逐把紀錄，無法確定誰付給誰。標記的金額有一部分是依結算推估。'):''}
 `:empty('這段期間沒有房間金流紀錄。')
   // Re-rendering replaces the native picker, so retain keyboard/focus position.
-  if(restorePickerFocus) el.querySelector('#roomCashflowPlayer')?.focus()
+  const picker=el.querySelector('#roomCashflowPlayer')
+  if(picker){
+    picker.onchange=()=>v147RenderRoomCashflow(sessions,picker.value,rows,data)
+    if(restorePickerFocus)picker.focus({preventScroll:true})
+  }
 }
 
 
-function renderRoomDashboard(loadShared=true){
+let v188RoomRenderedId=''
+function renderRoomDashboard(loadShared=true,statsOnly=false){
   ensureAppData()
   let room=appData.rooms.find(r=>r.id===currentRoomId)
   if(!room){room=appData.rooms[0];currentRoomId=room?.id||''}
   if(!room) return
+  statsOnly=statsOnly&&v188RoomRenderedId===room.id
+  v188RoomRenderedId=room.id
   if(loadShared && room.pocketbase && pbAuth?.token){
-    v37LoadSharedRoomHistory(room.id).then(()=>{ if(currentRoomId===room.id) renderRoomDashboard(false) }).catch(e=>console.warn('V37：共同房間資料讀取失敗',e))
+    v37LoadSharedRoomHistory(room.id).then(()=>{ if(currentRoomId===room.id&&currentVisibleSectionId()==='roomDashboard') renderRoomDashboard(false) }).catch(e=>console.warn('V37：共同房間資料讀取失敗',e))
   }
-  const allSs=roomSessions(room.id);v1852SyncPlaceFilter(allSs)
-  const ss=v1852FilterPlaces(filterSessionsByTime(allSs,roomTimeFilter)), rows=aggregateSessions(ss).sort((a,b)=>b.net-a.net)
+  const allSs=roomSessions(room.id);if(!statsOnly)v1852SyncPlaceFilter(allSs)
+  const ss=v188FilteredRoomSessions(allSs), rows=aggregateSessions(ss).sort((a,b)=>b.net-a.net)
   const totalHands=ss.reduce((n,x)=>n+(x.hands||[]).length,0)
   const labels={all:'全部紀錄',year:'今年',month:'本月',week:'本週',today:'今天',last30:'近30天',custom:(v149CustomFrom&&v149CustomTo?`${v149CustomFrom}～${v149CustomTo}`:'自訂日期'),historyMonth:v113HistoryMonth||'歷史月份'}
   document.getElementById('roomFilterLabel').textContent=labels[roomTimeFilter]||'全部'
@@ -10348,17 +10484,11 @@ function renderRoomDashboard(loadShared=true){
   v150SyncCustomRange()
   document.getElementById('roomDashboardTitle').textContent=room.name
   const inviteEl=document.getElementById('roomInviteCodeDisplay'); if(inviteEl) inviteEl.innerHTML=room.invite_code?`<span>邀請碼 <b>${room.invite_code}</b></span><button type="button" class="link" style="margin-left:8px;padding:5px 9px" onclick="shareCurrentRoom()" aria-label="分享房間邀請">↗ 分享</button>`:''
-  syncCurrentRoomMembers()
-  applyRoomOwnerControls()
-  applyCurrentRoomAccess().then(ok=>{
-    if(ok){
-      syncCurrentRoomLiveSession()
-      // V72：房間頁不啟動聊天室。
-      v49StopChat()
-    }else{
-      v49StopChat()
-    }
-  })
+  if(!statsOnly){
+    syncCurrentRoomMembers()
+    applyRoomOwnerControls()
+    applyCurrentRoomAccess().then(ok=>{if(currentRoomId===room.id){if(ok)syncCurrentRoomLiveSession();v49StopChat()}})
+  }
   document.getElementById('roomSummary').innerHTML=`
     <div class="career-stat"><div class="k">累積將數</div><div class="v">${ss.length}</div></div>
     <div class="career-stat"><div class="k">累積把數</div><div class="v">${totalHands}</div></div>
@@ -10366,13 +10496,12 @@ function renderRoomDashboard(loadShared=true){
     <div class="career-stat champion-stat"><div class="champion-crown">👑</div><div><div class="k">目前冠軍</div><div class="v">${escapeHtml(rows[0]?.name||'—')}</div>${rows[0]?`<div class="champion-money">${money(rows[0].net)}</div>`:''}</div></div>`
   v152LastRankingRows=rows; v152RenderRanking()
   const roomTrend=document.getElementById('roomTrendChart'); if(roomTrend) roomTrend.innerHTML=roomTrendChartHtml(ss)
-  v147RenderRoomCashflow(ss,document.getElementById('roomCashflowPlayer')?.value||'')
+  v147RenderRoomCashflow(ss,document.getElementById('roomCashflowPlayer')?.value||'',rows)
   document.getElementById('roomBadges').innerHTML=badgeHtml(rows,ss)
   renderRoomPlayerVsPlayer(ss)
   renderRoomNemesis(ss)
   const kingHistory=document.getElementById('roomKingHistory'); if(kingHistory) kingHistory.innerHTML=roomKingHistoryHtml(ss)
-  document.getElementById('roomSessionCount').textContent=`${allSs.length} 將`
-  document.getElementById('roomHistory').innerHTML=allSs.length?[...allSs].sort((a,b)=>String(b.startedAt||b.createdAt).localeCompare(String(a.startedAt||a.createdAt))).map(sessionRowHtml).join(''):'還沒有歷史牌局'
+  if(!statsOnly)v125RenderRoomHistory(allSs)
 }
 
 
@@ -10396,7 +10525,7 @@ function v48PairDetailHtml(a,b,sessions){
   const detail=[...st.shared].sort((x,y)=>String(y.startedAt||y.createdAt).localeCompare(String(x.startedAt||x.createdAt))).map(ss=>{
     const nets=sessionNets(ss)
     const d=new Date(ss.startedAt||ss.createdAt).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
-    return `<div class="session-row" onclick="showSessionDetail('${ss.id}')" style="cursor:pointer">
+    return `<div class="session-row" data-v188-pair-leg="${escapeHtml(ss.id)}" role="button" tabindex="0" style="cursor:pointer">
       <div class="session-head"><span>${d}</span><span>›</span></div>
       <div class="session-result">${escapeHtml(a)} ${money(Number(nets[a]||0))}・${escapeHtml(b)} ${money(Number(nets[b]||0))}</div>
     </div>`
@@ -10420,38 +10549,43 @@ function v48PairDetailHtml(a,b,sessions){
 // V185-2：同桌戰績統一為「選一位主角 → 全部同桌玩家」表格。
 let v1852ComparisonPlayer=''
 function renderRoomPlayerVsPlayer(sessions){
-  const box=document.getElementById('roomPlayerVsPlayer'); if(!box) return
-  const names=[...new Set((sessions||[]).flatMap(ss=>ss.players||Object.keys(sessionNets(ss))))].sort((a,b)=>a.localeCompare(b,'zh-Hant'))
-  if(names.length<2){ box.innerHTML='<div class="muted">至少需要兩位有牌局紀錄的玩家。</div>'; return }
-  const opts=names.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')
-  box.innerHTML=`<div class="grid2" style="gap:10px">
-    <div><label>玩家 A</label><select id="v48PlayerA" onchange="v48RefreshPairDetail()">${opts}</select></div>
-    <div><label>玩家 B</label><select id="v48PlayerB" onchange="v48RefreshPairDetail()">${opts}</select></div>
-  </div><div id="v48PairDetail"></div><div id="v1852AllPairs"></div>`
-  const b=document.getElementById('v48PlayerB'); if(b&&names.length>1) b.value=names[1]
-  window.v48CurrentSessions=sessions||[]; v48RefreshPairDetail(); v1852RenderAllPairs()
+  const box=document.getElementById('roomPlayerVsPlayer');if(!box)return
+  window.v48CurrentSessions=sessions||[]
+  if(!box.querySelector('#v1852AllPairs'))box.innerHTML='<div id="v1852AllPairs"></div>'
+  v1852RenderAllPairs()
 }
-function v48RefreshPairDetail(){
-  const a=document.getElementById('v48PlayerA')?.value, b=document.getElementById('v48PlayerB')?.value
-  const box=document.getElementById('v48PairDetail'); if(!box) return
-  if(a===b){ box.innerHTML='<div class="career-note" style="margin-top:12px">請選擇兩位不同的玩家。</div>'; return }
-  box.innerHTML=v48PairDetailHtml(a,b,window.v48CurrentSessions||[])
-}
-// V185-2：主角對全部同桌玩家。沿用房間統計的已篩選 sessions。
 function v1852RenderAllPairs(){
-  const host=document.getElementById('v1852AllPairs')
-  if(!host) return
+  const host=document.getElementById('v1852AllPairs');if(!host)return
   const sessions=window.v48CurrentSessions||[]
-  const names=[...new Set(sessions.flatMap(ss=>Object.keys(sessionNets(ss))))].sort((a,b)=>a.localeCompare(b,'zh-Hant'))
-  const previous=host.querySelector('#v1852MainPlayer')?.value
-  const selected=names.includes(previous)?previous:names[0]
-  if(!selected){host.innerHTML='<div class="muted">目前沒有可比較的同桌紀錄。</div>';return}
-  const rows=names.filter(n=>n!==selected).map(other=>{
-    const stat=v48PairStats(sessions,selected,other)
-    return {other,count:stat.shared.length,me:stat.aNet,them:stat.bNet}
-  }).filter(row=>row.count>0).sort((a,b)=>b.count-a.count||a.other.localeCompare(b.other,'zh-Hant'))
+  const snapshots=sessions.map(sessionNets)
+  const names=[...new Set(snapshots.flatMap(Object.keys))].sort((a,b)=>a.localeCompare(b,'zh-Hant'))
+  const selected=names.includes(v1852ComparisonPlayer)?v1852ComparisonPlayer:names[0]
+  if(names.length<2){host.innerHTML='<div class="muted">至少需要兩位有牌局紀錄的玩家。</div>';return}
+  const pairs=new Map()
+  for(const nets of snapshots){
+    if(!Object.prototype.hasOwnProperty.call(nets,selected))continue
+    for(const [other,theirs] of Object.entries(nets)){
+      if(other===selected)continue
+      const row=pairs.get(other)||{other,count:0,me:0,them:0}
+      row.count++;row.me+=Number(nets[selected]||0);row.them+=Number(theirs||0);pairs.set(other,row)
+    }
+  }
+  const rows=[...pairs.values()].sort((a,b)=>b.count-a.count||a.other.localeCompare(b.other,'zh-Hant'))
   const options=names.map(n=>`<option value="${escapeHtml(n)}" ${n===selected?'selected':''}>${escapeHtml(n)}</option>`).join('')
-  host.innerHTML=`<div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px"><h3>個人對全部</h3><label>比較主角</label><select id="v1852MainPlayer" onchange="v1852RenderAllPairs()">${options}</select><div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap"><thead><tr><th style="text-align:left;padding:9px 5px">同桌玩家</th><th>共同將數</th><th>我的輸贏</th><th>對手輸贏</th></tr></thead><tbody>${rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td style="padding:10px 5px">${escapeHtml(r.other)}</td><td style="text-align:center">${r.count}</td><td style="text-align:right;color:${r.me>=0?'var(--green)':'var(--red)'}">${money(r.me)}</td><td style="text-align:right;color:${r.them>=0?'var(--green)':'var(--red)'}">${money(r.them)}</td></tr>`).join('')||'<tr><td colspan="4">目前沒有共同牌局。</td></tr>'}</tbody></table></div><div class="muted" style="font-size:12px;margin-top:8px">每列僅計算雙方共同參與的將；不代表兩人直接金流。</div></div>`
+  const color=n=>n>=0?'v1852-positive':'v1852-negative'
+  const focused=document.activeElement?.id==='v1852MainPlayer'
+  host.innerHTML=`<div class="v1852-compare-controls"><label for="v1852MainPlayer">比較主角</label><select id="v1852MainPlayer">${options}</select></div><div class="v1852-compare-table-wrap"><table class="v1852-compare-table"><thead><tr><th>同桌玩家</th><th>共同將數</th><th>我的輸贏</th><th>對手輸贏</th></tr></thead><tbody>${rows.map(r=>`<tr><td><button type="button" class="v188-pair-link" data-v188-opponent="${escapeHtml(r.other)}">${escapeHtml(r.other)} ›</button></td><td>${r.count}</td><td class="${color(r.me)}">${money(r.me)}</td><td class="${color(r.them)}">${money(r.them)}</td></tr>`).join('')||'<tr><td class="v1852-empty" colspan="4">目前沒有共同牌局。</td></tr>'}</tbody></table></div><div class="muted v1852-compare-note">只計算雙方共同參與的將，不是兩人直接金流。</div>`
+  const select=host.querySelector('select')
+  select.onchange=()=>{v1852ComparisonPlayer=select.value;v1852RenderAllPairs()}
+  if(focused)select.focus({preventScroll:true})
+  host.querySelectorAll('[data-v188-opponent]').forEach(btn=>btn.onclick=()=>v188OpenPair(selected,btn.dataset.v188Opponent,sessions))
+}
+function v188OpenPair(a,b,sessions){
+  const el=document.createElement('div');el.id='v188PairModal';el.className='modal'
+  el.innerHTML=`<div class="modal-box v188-pair-detail"><div class="v188-series-head"><h2>${escapeHtml(a)}・${escapeHtml(b)}</h2><button class="session-back-btn" type="button" data-v188-close>← 同桌戰績</button><button class="modal-close-round" type="button" data-v188-close aria-label="關閉">×</button></div>${v48PairDetailHtml(a,b,sessions)}</div>`
+  v188OpenLayer(el)
+  el.querySelectorAll('[data-v188-pair-leg]').forEach(btn=>{btn.onclick=()=>showSessionDetail(btn.dataset.v188PairLeg,el);btn.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();btn.click()}}})
+  el.v188Refresh=()=>{const y=el.scrollTop,base=el.v188ScrollY;el.remove();v188OpenPair(a,b,v188FilteredRoomSessions());const next=document.getElementById(el.id);if(next){next.scrollTop=y;next.v188ScrollY=base}}
 }
 function renderRoomNemesis(sessions){
   const box=document.getElementById('roomNemesis'); if(!box) return
@@ -10557,9 +10691,10 @@ function badgeHtml(rows,sessions){
 }
 
 
+const v188HistoryDate=new Intl.DateTimeFormat('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'})
 function sessionRowHtml(ss){
   const room=appData.rooms.find(r=>r.id===ss.roomId)
-  const date=new Date(ss.startedAt||ss.createdAt).toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'})
+  const day=new Date(ss.startedAt||ss.createdAt),date=Number.isFinite(+day)?v188HistoryDate.format(day):'日期未填'
   const ti=sessionTimeInfo(ss)
   const result=Object.entries(sessionNets(ss)).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${n} ${money(v)}`).join('・')
   return `<div class="session-row" onclick="showSessionDetail('${ss.id}')" style="cursor:pointer"><div class="session-head"><span>${date}・${room?.name||ss.roomName||'牌局'}</span><span>${ss.stake||''} ›</span></div><div class="session-result">${result}</div><div class="session-time-row">⏱️ ${escapeHtml(ti.duration)}</div></div>`
@@ -10574,7 +10709,6 @@ function sessionDetailStatsHtml(ss){
     wins:0,selfdraws:0,discards:0,gotDiscarded:0,gotSelfdrawn:0,
     high:0,low:0,current:0,wonFrom:{},lostTo:{},selfdrawnBy:{}
   }]))
-  const duel={}
   const handCounts={win:0,selfdraw:0,fraud:0,draw:0,other:0}
 
 
@@ -10587,8 +10721,6 @@ function sessionDetailStatsHtml(ss){
         stats[h.discarder].gotDiscarded++
         stats[h.winner].wonFrom[h.discarder]=(stats[h.winner].wonFrom[h.discarder]||0)+1
         stats[h.discarder].lostTo[h.winner]=(stats[h.discarder].lostTo[h.winner]||0)+1
-        const key=h.winner+'\u0000'+h.discarder
-        duel[key]=(duel[key]||0)+1
       }
     }else if(h.result==='自摸'){
       handCounts.selfdraw++
@@ -10622,16 +10754,6 @@ function sessionDetailStatsHtml(ss){
     return arr.length?arr.map(([name,n])=>`${escapeHtml(name)} ${n}次`).join('、'):'—'
   }
   const nets=sessionNets(ss)
-  const duelRows=Object.entries(duel)
-    .map(([key,n])=>{ const [w,l]=key.split('\u0000'); return {w,l,n} })
-    .sort((a,b)=>b.n-a.n || a.w.localeCompare(b.w,'zh-TW'))
-  const duelHtml=duelRows.length
-    ? `<div style="margin-top:16px"><h3>誰胡誰</h3><div class="career-note" style="line-height:1.9">${duelRows.map(x=>`<b>${escapeHtml(x.w)}</b> → <b>${escapeHtml(x.l)}</b>：${x.n}次`).join('<br>')}</div></div>`
-    : `<div style="margin-top:16px"><h3>誰胡誰</h3><div class="career-note">這場還沒有胡牌放槍紀錄。</div></div>`
-
-
-  const selfdrawRows=players.map(p=>({name:p,count:stats[p]?.selfdraws||0})).sort((a,b)=>b.count-a.count)
-  const selfdrawHtml=`<div style="margin-top:16px"><h3>誰自摸</h3><div class="career-note" style="line-height:1.9">${selfdrawRows.map(x=>`<b>${escapeHtml(x.name)}</b>：${x.count}次`).join('<br>')}<br><b>合計 ${handCounts.selfdraw} 次</b></div></div>`
   const counted=handCounts.win+handCounts.selfdraw+handCounts.fraud+handCounts.draw+handCounts.other
   const verifyHtml=`<div class="career-note" style="margin-top:12px;line-height:1.8"><b>逐把核對：</b>共 ${hands.length}把・胡牌 ${handCounts.win}把・自摸 ${handCounts.selfdraw}把・詐胡 ${handCounts.fraud}把・流局 ${handCounts.draw}把${handCounts.other?`・其他 ${handCounts.other}把`:''}<br>${counted===hands.length?'✓ 加總與本場紀錄吻合':'⚠️ 加總與本場紀錄不吻合，請檢查資料'}</div>`
 
@@ -10651,7 +10773,7 @@ function sessionDetailStatsHtml(ss){
   </div>`).join('')
 
 
-  return `<div style="margin-top:16px"><h3>本場統計</h3><div class="career-grid">${cards}</div>${duelHtml}${selfdrawHtml}${verifyHtml}</div>`
+  return `<div style="margin-top:16px"><h3>本場統計</h3><div class="career-grid">${cards}</div>${verifyHtml}</div>`
 }
 // V185-2：只顯示實際存在的逐把資料，不推算舊式結算。
 function v1852SessionHandsHtml(ss){
@@ -10765,7 +10887,7 @@ function historyCashflowHtml(sessions,{series=false}={}){
     :'<div class="career-note">沒有保存對手金額明細，請以上方結算為準。</div>'
   return `<section class="history-cashflow cashflow-card"><h3>🏧 誰是提款機</h3>${content}</section>`
 }
-function showSessionDetail(id){
+function showSessionDetail(id,parent=null){
   ensureAppData(); const ss=appData.sessions.find(s=>s.id===id); if(!ss) return
   const old=document.getElementById('sessionDetailModal'); if(old) old.remove()
   const date=new Date(ss.startedAt||ss.createdAt).toLocaleString('zh-TW')
@@ -10787,8 +10909,8 @@ function showSessionDetail(id){
   const chartHands=chartNeedsCorrection?[...(ss.hands||[]),{result:'結算校正',round:'正式結算',changes:correction}]:ss.hands||[]
   const handsHtml=(ss.hands||[]).length?`<div style="margin-top:16px"><h3>本場輸贏折線圖</h3><div class="trend-chart">${trendChartHtml(chartHands,chartPlayers,true)}</div>${chartNeedsCorrection?'<div class="career-note" style="margin-top:8px">最後一點為正式結算校正（不是新增牌局）；逐把資料與正式結算均未修改。</div>':''}</div>`:''
   const div=document.createElement('div'); div.id='sessionDetailModal'; div.className='modal';
-  div.innerHTML=`<div class="modal-box session-detail-box" style="max-width:720px"><div class="toprow session-detail-sticky"><div><div class="muted">${escapeHtml(ti.range)}</div><h2 style="margin:3px 0">${ss.roomName||'牌局'}</h2><div class="session-duration-chip">⏱️ 本場耗時 ${escapeHtml(ti.duration)}</div></div><div class="modal-nav-actions"><button class="session-back-btn" onclick="document.getElementById('sessionDetailModal').remove();returnToCurrentRoom()">← 返回房間</button><button class="modal-close-round" onclick="document.getElementById('sessionDetailModal').remove()" aria-label="關閉">×</button></div></div><div class="career-note">${ss.stake||''}${ss.place?'・'+ss.place:''}</div><div style="margin-top:14px">${rows}${missingScoreHtml}${totalHtml}</div>${cashflowHtml}${statsHtml}${handsHtml}${perHandHtml}<button class="secondary danger-soft session-delete-btn" onclick="deleteSessionById('${ss.id}')">刪除這一將</button></div>`
-  document.body.appendChild(div)
+  div.innerHTML=`<div class="modal-box session-detail-box" style="max-width:720px"><div class="toprow session-detail-sticky"><div><div class="muted">${escapeHtml(ti.range)}</div><h2 style="margin:3px 0">${ss.roomName||'牌局'}</h2><div class="session-duration-chip">⏱️ 本場耗時 ${escapeHtml(ti.duration)}</div></div><div class="modal-nav-actions"><button class="session-back-btn" data-v188-close>${parent?.id==='v132SeriesModal'?'← 返回連打合計':parent?.id==='roomMemberStatsModal'?'← 返回歷史戰績':parent?.id==='v188PairModal'?'← 返回同桌明細':'← 返回房間'}</button><button class="modal-close-round" data-v188-close aria-label="關閉">×</button></div></div><div class="career-note">${ss.stake||''}${ss.place?'・'+ss.place:''}</div><div style="margin-top:14px">${rows}${missingScoreHtml}${totalHtml}</div>${cashflowHtml}${statsHtml}${handsHtml}${perHandHtml}<button class="secondary danger-soft session-delete-btn" onclick="deleteSessionById('${ss.id}')">刪除這一將</button></div>`
+  v188OpenLayer(div,parent)
 }
 
 
@@ -11101,17 +11223,36 @@ function v186RenderLiveHands(){
   const game=document.getElementById('game');if(!game)return
   let box=document.getElementById('v186LiveHands')
   if(!box){box=document.createElement('section');box.id='v186LiveHands';box.className='card';game.appendChild(box)}
+  const old=box.querySelector?.('.v186-hand-scroll')
+  const oldY=old?.scrollTop||0
+  const bounds=old?.getBoundingClientRect()
+  const anchor=oldY>8&&bounds?[...old.querySelectorAll('[data-v188-hand]')].find(row=>row.getBoundingClientRect().bottom>bounds.top):null
+  const offset=anchor?anchor.getBoundingClientRect().top-bounds.top:0
+  const oldFirst=old?.firstElementChild?.dataset.v188Hand
   const currentGameNumber=v186LiveGameNumber||1
   const trend=buildTrendSeries(hands,P)
   const seriesUnavailable=currentGameNumber>1&&v186PreviousSeriesKey!==liveReadCache?.seriesKey
   const all=[...v186PreviousSeriesHands,...hands.map((h,i)=>({h,i,players:P,gameNumber:currentGameNumber,fallback:trend[i+1]?.values}))]
-  box.innerHTML=`<h2>🀄 即時逐把紀錄</h2><div class="muted">連打共 ${all.length} 把・最新在上</div>${seriesUnavailable?'<div class="muted">前幾將暫未讀取，會再試一次</div>':''}<div class="v186-hand-scroll">${all.slice().reverse().map(({h,i,gameNumber,players,fallback})=>{
+  const newest=all.at(-1)
+  const latestKey=newest?`${newest.gameNumber}:${newest.i}`:''
+  const pending=oldY>8&&(box.v188HasNewHands||oldFirst&&oldFirst!==latestKey)
+  box.innerHTML=`<h2>🀄 即時逐把紀錄</h2><div class="muted">連打共 ${all.length} 把・最新在上</div>${seriesUnavailable?'<div class="muted">前幾將暫未讀取，會再試一次</div>':''}<button type="button" class="v188-live-jump${pending?'':' hidden'}">有新紀錄・回到最新 ↑</button><div class="v186-hand-scroll">${all.slice().reverse().map(({h,i,gameNumber,players,fallback})=>{
     const title=h.result==='自摸'?`${h.winner||'玩家'}自摸`:h.result==='胡牌'?`${h.winner||'玩家'}胡${h.discarder||'玩家'}`:h.result==='詐胡'?`${h.winner||'玩家'}詐胡`:'流局'
     const payments=Object.entries(h.changes||{}).filter(([,v])=>Number(v)!==0).map(([p,v])=>`${escapeHtml(p)} ${money(Number(v))}`).join('｜')
     const snapshot=v187HandBalanceSnapshot(h)||fallback
     const totals=v187DisplayHandBalances(snapshot,players?.length?players:undefined)
-    return `<div class="v186-hand-item"><b>第 ${gameNumber} 將・第 ${i+1} 把｜${escapeHtml(h.round||'')}</b><div>${escapeHtml(title)}${h.result==='流局'?'':`・${Number(h.tai||0)} 台`}</div><div class="muted">本把輸贏・${payments||'無金額變動'}</div><div class="v187-hand-total">連打累計・${totals||'這把未保存累計金額'}</div></div>`
+    return `<div class="v186-hand-item" data-v188-hand="${gameNumber}:${i}"><b>第 ${gameNumber} 將・第 ${i+1} 把｜${escapeHtml(h.round||'')}</b><div>${escapeHtml(title)}${h.result==='流局'?'':`・${Number(h.tai||0)} 台`}</div><div class="muted">本把輸贏・${payments||'無金額變動'}</div><div class="v187-hand-total">連打累計・${totals||'這把未保存累計金額'}</div></div>`
   }).join('')||'<div class="muted">尚無逐把紀錄</div>'}</div>`
+  const cur=box.querySelector?.('.v186-hand-scroll'),jump=box.querySelector?.('.v188-live-jump')
+  if(cur&&jump){
+    box.v188HasNewHands=!!pending
+    const restored=anchor?[...cur.querySelectorAll('[data-v188-hand]')].find(row=>row.dataset.v188Hand===anchor.dataset.v188Hand):null
+    if(restored)cur.scrollTop=restored.getBoundingClientRect().top-cur.getBoundingClientRect().top-offset
+    else if(oldY>8)cur.scrollTop=oldY
+    const clear=()=>{box.v188HasNewHands=false;jump.classList.add('hidden')}
+    cur.onscroll=()=>{if(cur.scrollTop<=8)clear()}
+    jump.onclick=()=>{cur.scrollTop=0;clear()}
+  }
 }
 function v32RenderViewerDashboard(){
   const game=document.getElementById('game'); if(!game) return
@@ -11204,9 +11345,10 @@ async function openRoomMemberStats(userId,nickname){
   const name=v40MemberPlayerName(member,roomPlayers)
   const allSs=roomSessions(currentRoomId)
   // V185-2：個人統計也使用房間上方的期間與場地條件。
-  const playerSs=v1852FilterPlaces(filterSessionsByTime(allSs,roomTimeFilter)).filter(ss=>Object.prototype.hasOwnProperty.call(sessionNets(ss),name))
-  const stat=aggregateSessions(playerSs).find(x=>x.name===name)||{name,net:0,sessions:0,wins:0,selfdraws:0,discards:0,discardWins:0,cleanSuit:0,mixedSuit:0,pongPong:0,handAppearances:0,maxWin:0,minWin:0}
-  const ranking=aggregateSessions(v1852FilterPlaces(filterSessionsByTime(allSs,roomTimeFilter))).sort((a,b)=>b.net-a.net)
+  const filtered=v188FilteredRoomSessions(allSs)
+  const playerSs=filtered.filter(ss=>Object.prototype.hasOwnProperty.call(sessionNets(ss),name))
+  const ranking=aggregateSessions(filtered).sort((a,b)=>b.net-a.net)
+  const stat=ranking.find(x=>x.name===name)||{name,net:0,sessions:0,wins:0,selfdraws:0,discards:0,discardWins:0,cleanSuit:0,mixedSuit:0,pongPong:0,handAppearances:0,maxWin:0,minWin:0}
   const rank=ranking.findIndex(x=>x.name===name)+1
   const winRate=stat.handAppearances?stat.wins/stat.handAppearances:0
   const selfRate=stat.handAppearances?stat.selfdraws/stat.handAppearances:0
@@ -11249,6 +11391,15 @@ async function openRoomMemberStats(userId,nickname){
     <h3>📈 在這個房間的戰績走勢</h3><div class="trend-chart">${v40SinglePlayerTrendHtml(playerSs,name)}</div>
     <h3>🗂️ 參與過的歷史牌局</h3><div>${history}</div></div>`
   document.body.appendChild(modal)
+  modal.v188Refresh=async()=>{
+    const y=modal.scrollTop,section=modal.querySelector('.v119-history-section')
+    const open=section?.classList.contains('open'),more=section?.classList.contains('show-all')
+    await openRoomMemberStats(userId,nickname)
+    const next=document.getElementById(modal.id),list=next?.querySelector('.v119-history-section')
+    if(open)list?.querySelector('.v119-history-toggle')?.click()
+    if(more)list?.querySelector('.v119-history-more')?.click()
+    if(next)next.scrollTop=y
+  }
 }
 
 
@@ -12587,7 +12738,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V187-5'
+  const APP_VERSION='V188'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -12824,8 +12975,8 @@ filterSessionsByTime=function(sessions,filter){
   return v113OldFilterSessionsByTime(sessions,filter)
 }
 const v113OldRenderRoomDashboard=renderRoomDashboard
-renderRoomDashboard=function(loadShared=true){
-  const r=v113OldRenderRoomDashboard(loadShared)
+renderRoomDashboard=function(loadShared=true,statsOnly=false){
+  const r=v113OldRenderRoomDashboard(loadShared,statsOnly)
   const label=document.getElementById('roomFilterLabel')
   if(label&&roomTimeFilter==='historyMonth'&&v113HistoryMonth) label.textContent=v113HistoryMonth.replace('-', ' / ')
   const picker=document.getElementById('v113MonthPicker');if(picker&&picker.value!==v113HistoryMonth)picker.value=v113HistoryMonth
@@ -12915,26 +13066,7 @@ function v114DedupLiveSessions(items){
 </style>
 <script id="v115-roomflow-runtime">
 /* ===== V115-1：歷史牌局預設只顯示最新 3 將，可展開／收起 ===== */
-let v115HistoryExpanded=false
-function v115ApplyHistoryFold(){
-  const box=document.getElementById('roomHistory'); if(!box) return
-  box.querySelectorAll('.v115-history-toggle').forEach(x=>x.remove())
-  const rows=[...box.children].filter(x=>x.classList?.contains('session-row'))
-  rows.forEach((row,i)=>row.style.display=(v115HistoryExpanded||i<3)?'':'none')
-  if(rows.length>3){
-    const btn=document.createElement('button');btn.type='button';btn.className='v115-history-toggle'
-    btn.textContent=v115HistoryExpanded?'收起歷史牌局':`展開全部（共 ${rows.length} 將）`
-    btn.onclick=()=>{v115HistoryExpanded=!v115HistoryExpanded;v115ApplyHistoryFold()}
-    box.appendChild(btn)
-  }
-}
-const v115OldRenderRoomDashboard=renderRoomDashboard
-renderRoomDashboard=function(loadShared=true){
-  const r=v115OldRenderRoomDashboard(loadShared)
-  setTimeout(v115ApplyHistoryFold,0)
-  return r
-}
-
+function v115ApplyHistoryFold(){v132ApplyHistoryFold()}
 
 /* ===== V115-2：「開始新牌局」移到即時牌局正下方 ===== */
 function v115ArrangeRoomDashboard(){
@@ -13162,20 +13294,8 @@ openRoomMemberStats=async function(){
 
 
 /* 長期排行榜：可以切換「輸贏排行 / 等級排行」。等級永遠採生涯 XP，不受月份篩選影響。 */
-function v117SetRankingMode(mode){v117RankingMode=mode==='level'?'level':'money';v117RenderRanking()}
-function v117RenderRanking(){
-  const box=document.getElementById('roomRanking');if(!box||!currentRoomId)return
-  const filtered=filterSessionsByTime(roomSessions(currentRoomId),roomTimeFilter),moneyRows=aggregateSessions(filtered).sort((a,b)=>b.net-a.net),xp=v117AllTimeXpMap()
-  let body=''
-  if(v117RankingMode==='level'){
-    const names=[...new Set(roomSessions(currentRoomId).flatMap(ss=>ss.players||Object.keys(sessionNets(ss))).map(canonicalPlayerName).filter(Boolean))]
-    const rows=names.map(name=>xp[name]||Object.assign({name,xp:0},v117LevelInfo(0))).sort((a,b)=>(b.level-a.level)||(b.xp-a.xp)||String(a.name).localeCompare(String(b.name),'zh-Hant'))
-    body=rows.length?rows.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${escapeHtml(x.title)}・${Number(x.xp).toLocaleString()} XP</div></div><div><div class="v117-rank-level">Lv.${x.level}</div><div class="v117-rank-xp">再 ${x.level>=100?0:Number(x.toNext||0).toLocaleString()} XP</div></div></div>`).join(''):'這個房間還沒有牌局紀錄。'
-  }else body=moneyRows.length?moneyRows.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${x.sessions} 將・胡 ${x.wins}・自摸 ${x.selfdraws}・放槍 ${x.discards}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join(''):'這個期間還沒有牌局紀錄。'
-  box.innerHTML=`<div class="v117-ranking-switch"><button class="${v117RankingMode==='money'?'active':''}" onclick="v117SetRankingMode('money')">輸贏排行</button><button class="${v117RankingMode==='level'?'active':''}" onclick="v117SetRankingMode('level')">等級排行</button></div>${body}`
-}
-const v117OldRenderRoomDashboard=renderRoomDashboard
-renderRoomDashboard=function(loadShared=true){const r=v117OldRenderRoomDashboard.apply(this,arguments);setTimeout(v117RenderRanking,0);return r}
+function v117SetRankingMode(mode){v117RankingMode=mode==='level'?'level':'money';v149RankingExpanded=false;v152RenderRanking()}
+function v117RenderRanking(){v152RenderRanking()}
 </script>
 
 
@@ -13455,23 +13575,7 @@ refreshCurrentPage=async function(){
 </style>
 <script>
 /* ===== V124：從個人戰績進入某將後，返回鍵回到原本那位玩家的個人戰績 ===== */
-let v124MemberStatsReturnContext=null
-function v124OpenMemberSessionDetail(sessionId,userId,nickname){
-  v124MemberStatsReturnContext={userId:String(userId||''),nickname:String(nickname||'')}
-  closeRoomMemberStats()
-  showSessionDetail(sessionId)
-  const modal=document.getElementById('sessionDetailModal')
-  const back=modal?.querySelector('.session-back-btn')
-  if(back){
-    back.textContent='← 返回個人戰績'
-    back.onclick=async function(){
-      modal.remove()
-      const ctx=v124MemberStatsReturnContext
-      v124MemberStatsReturnContext=null
-      if(ctx) await openRoomMemberStats(ctx.userId,ctx.nickname)
-    }
-  }
-}
+function v124OpenMemberSessionDetail(id){showSessionDetail(id,document.getElementById('roomMemberStatsModal'))}
 </script>
 
 
@@ -13521,10 +13625,13 @@ function v125SeriesRowHtml(g){
   const ids=sessions.map(x=>x.id)
   return `<div class="v125-series-row v132-history-row session-row" onclick='v132OpenSeries(${JSON.stringify(ids)})' style="cursor:pointer"><div class="session-head"><span>${date}・${escapeHtml(first.roomName||'牌局')}</span><span>${escapeHtml(first.stake||'')}・${sessions.length} 將 ›</span></div><div class="session-result">${result}</div><div class="session-time-row">連打 ${sessions.length} 將・點擊查看每一將</div></div>`
 }
-function v125RenderRoomHistory(sessions){const box=document.getElementById('roomHistory');if(!box)return;const groups=v125HistoryGroups(sessions);box.innerHTML=groups.length?groups.map(g=>g.type==='series'?v125SeriesRowHtml(g):sessionRowHtml(g.ss)).join(''):'還沒有歷史牌局';const c=document.getElementById('roomSessionCount');if(c)c.textContent=`${sessions.length} 將・${groups.length} 筆歷史`;setTimeout(v132ApplyHistoryFold,0)}
-const v125OldRenderRoomDashboard=renderRoomDashboard
-renderRoomDashboard=function(loadShared=true){const r=v125OldRenderRoomDashboard.apply(this,arguments);try{const room=appData?.rooms?.find(x=>x.id===currentRoomId);if(room){const allSs=roomSessions(room.id);v125RenderRoomHistory(allSs)}}catch(e){console.warn('V125 history grouping',e)}setTimeout(()=>{try{v152RenderRanking()}catch(e){console.warn('V156 ranking fold',e)}},30);return r}
-
+let v188HistoryLimit=3,v188HistoryGroups=[],v188HistoryLoaded=false
+function v125RenderRoomHistory(sessions){
+  v188HistoryGroups=v125HistoryGroups(sessions)
+  v188HistoryLoaded=true
+  const c=document.getElementById('roomSessionCount');if(c)c.textContent=`${sessions.length} 將・${v188HistoryGroups.length} 筆歷史`
+  v132ApplyHistoryFold()
+}
 
 /* 剋星／福星：比較「他在場」與「他不在場」。第一名率為主、平均每將輸贏為輔。 */
 function v125FirstRate(list,me){if(!list.length)return 0;let first=0;list.forEach(ss=>{const nets=sessionNets(ss);if(!Object.prototype.hasOwnProperty.call(nets,me))return;const vals=Object.values(nets).map(Number).filter(Number.isFinite);if(vals.length&&Number(nets[me])===Math.max(...vals))first++});return first/list.length}
@@ -13537,57 +13644,6 @@ function v48RefreshNemesis(){
   const row=x=>`<div class="v125-nemesis-row"><div class="toprow"><b>${escapeHtml(x.other)}</b><span class="v125-delta ${x.delta>=0?'v125-good':'v125-bad'}">${x.delta>=0?'+':''}${(x.delta*100).toFixed(1)}%</span></div><div class="muted">第一名率：有他 ${(x.wr*100).toFixed(1)}%（${x.withN}將）／沒他 ${(x.wor*100).toFixed(1)}%（${x.withoutN}將）</div><div class="muted">平均每將：有他 ${money(Math.round(x.wa))}／沒他 ${money(Math.round(x.woa))}・差 ${money(Math.round(x.netDelta))}</div></div>`
   const nem=[...rows].filter(x=>x.delta<0).sort((a,b)=>a.delta-b.delta),luck=[...rows].filter(x=>x.delta>0).sort((a,b)=>b.delta-a.delta)
   box.innerHTML='<div class="career-note" style="margin-top:12px">主要判斷：第一名率差；輔助：平均每將輸贏差。門檻＝有他 ≥5 將、沒他 ≥3 將。</div><div class="nemesis-section-title">😈 剋星</div>'+(nem.length?nem.map(row).join(''):'<div class="nemesis-empty">目前沒有符合條件的剋星。</div>')+'<div class="nemesis-section-title lucky-title">🍀 福星</div>'+(luck.length?luck.map(row).join(''):'<div class="nemesis-empty">目前沒有符合條件的福星。</div>')
-}
-
-
-/* V185-2：返回個人戰績時保留歷史清單的展開狀態與捲動位置。 */
-let v1852MemberReturnState=null
-// V185-2：從個人歷史牌局返回時，回到剛才點擊的那一筆，而非統計首頁。
-function v1852CaptureMemberReturnState(sessionId){
-  const modal=document.getElementById('roomMemberStatsModal')
-  if(!modal)return null
-  const rows=[...modal.querySelectorAll('.member-history-row')]
-  const clicked=rows.find(row=>row.getAttribute('data-session-id')===String(sessionId))
-  return {sessionId:String(sessionId),modalScrollTop:modal.scrollTop,windowScrollY:window.scrollY,clickedIndex:clicked?rows.indexOf(clicked):-1}
-}
-function v1852RestoreMemberReturnState(state){
-  if(!state)return
-  const modal=document.getElementById('roomMemberStatsModal')
-  if(!modal)return
-  const rows=[...modal.querySelectorAll('.member-history-row')]
-  const row=rows.find(el=>el.getAttribute('data-session-id')===state.sessionId)||rows[state.clickedIndex]
-  // 個人戰績的滾動容器是整個 modal，不是內層 .member-stats-box。
-  modal.scrollTop=state.modalScrollTop||0
-  if(row){
-    const rowTop=row.getBoundingClientRect().top
-    const viewportTop=modal.getBoundingClientRect().top
-    if(rowTop<viewportTop+80||rowTop>window.innerHeight-90){
-      row.scrollIntoView({block:'center',behavior:'instant'})
-    }
-  }
-}
-v124OpenMemberSessionDetail=function(sessionId,userId,nickname){
-  const ctx={userId:String(userId||''),nickname:String(nickname||'')}
-  v124MemberStatsReturnContext=ctx
-  const state=v1852CaptureMemberReturnState(sessionId)
-  v1852MemberReturnState=state
-  closeRoomMemberStats()
-  showSessionDetail(sessionId)
-  const modal=document.getElementById('sessionDetailModal')
-  const back=modal?.querySelector('.session-back-btn')
-  if(!back)return
-  back.textContent='← 返回歷史戰績'
-  // 原按鈕是「返回房間」，以 clone 移除既有 inline 與附加監聽，避免雙重導頁。
-  const replacement=back.cloneNode(true)
-  replacement.removeAttribute('onclick')
-  back.replaceWith(replacement)
-  replacement.addEventListener('click',async ev=>{
-    ev.preventDefault();ev.stopImmediatePropagation()
-    modal.remove()
-    await openRoomMemberStats(ctx.userId,ctx.nickname)
-    v1852RestoreMemberReturnState(state)
-    v1852MemberReturnState=null
-  },{once:true})
 }
 
 
@@ -13642,15 +13698,20 @@ async function v140CreateReplacementSession(ss,{started,stake,place,nets}){
 <script id="v132-history-edit-runtime">
 /* V132：歷史牌局一致性 + 已結束牌局可修改。 */
 function v132ApplyHistoryFold(){
-  const box=document.getElementById('roomHistory');if(!box)return
-  box.querySelectorAll('.v115-history-toggle').forEach(x=>x.remove())
-  const rows=[...box.children].filter(x=>x.classList?.contains('session-row')||x.classList?.contains('v125-series-row'))
-  rows.forEach((row,i)=>row.style.display=(v115HistoryExpanded||i<3)?'':'none')
-  if(rows.length>3){
-    const btn=document.createElement('button');btn.type='button';btn.className='v115-history-toggle'
-    btn.textContent=v115HistoryExpanded?'收起歷史牌局':`展開全部（共 ${rows.length} 筆歷史）`
-    btn.onclick=()=>{v115HistoryExpanded=!v115HistoryExpanded;v132ApplyHistoryFold()};box.appendChild(btn)
+  const box=document.getElementById('roomHistory');if(!box||!v188HistoryLoaded)return
+  const count=v188HistoryGroups.length
+  box.innerHTML=count?v188HistoryGroups.slice(0,v188HistoryLimit).map(g=>g.type==='series'?v125SeriesRowHtml(g):sessionRowHtml(g.ss)).join(''):'還沒有歷史牌局'
+  if(count<=3)return
+  const make=(label,fn)=>{
+    const btn=document.createElement('button');btn.type='button';btn.className='v115-history-toggle';btn.textContent=label;btn.onclick=fn;box.appendChild(btn)
   }
+  if(v188HistoryLimit<count){
+    const more=Math.min(count-v188HistoryLimit,20)
+    make(v188HistoryLimit===3&&count<=23?`展開全部（共 ${count} 筆歷史）`:`再顯示 ${more} 筆（共 ${count} 筆）`,()=>{
+      const before=window.scrollY;v188HistoryLimit+=more;v132ApplyHistoryFold();window.scrollTo({top:before,behavior:'instant'})
+    })
+  }
+  if(v188HistoryLimit>3)make('收起歷史牌局',()=>{const top=box.getBoundingClientRect().top+window.scrollY;v188HistoryLimit=3;v132ApplyHistoryFold();window.scrollTo({top:Math.min(window.scrollY,Math.max(0,top-110)),behavior:'instant'})})
 }
 function v132OpenSeries(ids){
   const sessions=(ids||[]).map(id=>appData.sessions.find(s=>s.id===id)).filter(Boolean).sort((a,b)=>String(a.startedAt||a.createdAt).localeCompare(String(b.startedAt||b.createdAt)))
@@ -13692,9 +13753,19 @@ function v132OpenSeries(ids){
   const aggregateChart=combinedHands.length?
     `<div style="margin-top:16px"><h3>連打累積輸贏走勢</h3><div class="trend-chart">${trendChartHtml(chartHands,players,true)}</div>${needsSettlementPoint?'<div class="career-note" style="margin-top:8px">最後一點為正式結算校正（非實際牌局）；逐把紀錄與原始金流未修改。</div>':''}</div>`:''
   const cashflowHtml=historyCashflowHtml(sessions,{series:true})
-  const detailHtml=sessions.map((ss,i)=>`<button class="secondary" style="margin-top:7px;text-align:left;width:100%;font-size:13px" onclick="document.getElementById('v132SeriesModal')?.remove();showSessionDetail('${ss.id}')">第 ${i+1} 將・${escapeHtml(ss.stake||'')}・查看／修改 ›</button>`).join('')
-  div.innerHTML=`<div class="modal-box" style="max-width:620px;margin:0 auto;min-width:0"><div class="toprow" style="position:sticky;top:0;z-index:10;background:#fffaf7;padding:8px 0 12px;border-bottom:1px solid var(--line);gap:8px"><h2 style="margin:0;font-size:20px">連打 ${sessions.length} 將・合計</h2><button type="button" class="secondary" style="margin-left:auto;white-space:nowrap;padding:9px 12px" onclick="document.getElementById('v132SeriesModal')?.remove();returnToCurrentRoom()">← 返回房間</button><button class="modal-close-round" onclick="this.closest('.modal').remove()">×</button></div><div class="career-note" style="margin:10px 0 12px">${sameStake?escapeHtml(stake)+'・':''}合併顯示一次打牌的總輸贏</div><div style="padding:2px 12px 10px;background:var(--card,#fff);border-radius:14px">${totalsHtml}</div>${totalSum!==0?`<div class="career-note" style="margin-top:8px">⚠️ 合計不平衡：${money(totalSum)}，請檢查原始牌局</div>`:''}${cashflowHtml}${handCheckNote}${aggregateStats}${aggregateChart}<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;padding:10px 0">原始資料維護（${sessions.length} 將）</summary><div class="career-note">僅供修正個別原始牌局；一般查看以合計結果為準。</div>${detailHtml}</details></div>`
-  document.body.appendChild(div)
+  const detailHtml=sessions.map((ss,i)=>`<button type="button" class="secondary v188-leg" data-v188-leg="${escapeHtml(ss.id)}">第 ${i+1} 將・${escapeHtml(ss.stake||'')}・查看 ›</button>`).join('')
+  div.innerHTML=`<div class="modal-box" style="max-width:620px;margin:0 auto;min-width:0"><div class="v188-series-head"><h2>連打 ${sessions.length} 將・合計</h2><button type="button" class="session-back-btn" data-v188-close>← 房間</button><button type="button" class="modal-close-round" aria-label="關閉" data-v188-close>×</button></div><div class="career-note" style="margin:10px 0 12px">${sameStake?escapeHtml(stake)+'・':''}合併顯示一次打牌的總輸贏</div><div style="padding:2px 12px 10px;background:var(--card,#fff);border-radius:14px">${totalsHtml}</div>${totalSum!==0?`<div class="career-note" style="margin-top:8px">⚠️ 合計不平衡：${money(totalSum)}，請檢查原始牌局</div>`:''}${cashflowHtml}${handCheckNote}${aggregateStats}${aggregateChart}<details class="v188-legs"><summary>查看每一將（${sessions.length} 將）</summary>${detailHtml}</details></div>`
+  v188OpenLayer(div)
+  div.querySelectorAll('[data-v188-leg]').forEach(b=>b.onclick=()=>showSessionDetail(b.dataset.v188Leg,div))
+  div.v188Refresh=()=>{
+    const y=div.scrollTop,base=div.v188ScrollY,expanded=div.querySelector('details')?.open
+    const remaining=ids.filter(id=>appData.sessions.some(row=>row.id===id))
+    div.remove()
+    if(remaining.length<2)return window.scrollTo({top:base||0,behavior:'instant'})
+    v132OpenSeries(remaining)
+    const next=document.getElementById(div.id)
+    if(next){next.v188ScrollY=base;next.querySelector('details').open=expanded;next.scrollTop=y}
+  }
 }
 function v132EditSession(id){
   const ss=appData.sessions.find(s=>s.id===id);if(!ss)return
@@ -13736,13 +13807,22 @@ async function v132SaveSessionEdit(id){
     }else{
       ss.startedAt=started;ss.createdAt=started;ss.stake=stake;ss.place=place;ss.nets=nets;persistAppData()
     }
-    document.getElementById('v132EditSessionModal')?.remove();document.getElementById('sessionDetailModal')?.remove()
-    if(ss.remote)await v37LoadSharedRoomHistory(ss.roomId,true);renderRoomDashboard(false)
+    document.getElementById('v132EditSessionModal')?.remove()
+    const detail=document.getElementById('sessionDetailModal')
+    if(ss.remote)await v37LoadSharedRoomHistory(ss.roomId,true)
+    const parent=detail?.v188Parent,scroll=detail?.scrollTop||0
+    if(parent)parent.v188NeedsRefresh=true
+    if(appData.sessions.some(row=>row.id===id)){
+      const parentY=detail?.v188ParentY,baseY=detail?.v188ScrollY
+      showSessionDetail(id,parent);const fresh=document.getElementById('sessionDetailModal')
+      if(fresh){fresh.v188ParentY=parentY;fresh.v188ScrollY=baseY;fresh.scrollTop=scroll}
+    }else if(detail)v188CloseLayer(detail)
+    renderRoomDashboard(false)
     await uiAlert('這一將已儲存。','修改完成',{icon:'✓'})
   }catch(e){await uiAlert('修改失敗：'+(e?.message||e),'無法儲存')}
 }
 const v132OldShowSessionDetail=showSessionDetail
-showSessionDetail=function(id){v132OldShowSessionDetail(id);const modal=document.getElementById('sessionDetailModal');const box=modal?.querySelector('.session-detail-box');if(!box)return;const del=box.querySelector('.session-delete-btn');if(del&&!box.querySelector('.v132-edit-session-btn')){const btn=document.createElement('button');btn.type='button';btn.className='primary v132-edit-session-btn';btn.style.marginTop='16px';btn.textContent='✏️ 修改這一將';btn.onclick=()=>v132EditSession(id);del.insertAdjacentElement('beforebegin',btn)}}
+showSessionDetail=function(id,parent=null){v132OldShowSessionDetail(id,parent);const modal=document.getElementById('sessionDetailModal');const box=modal?.querySelector('.session-detail-box');if(!box)return;const del=box.querySelector('.session-delete-btn');if(del&&!box.querySelector('.v132-edit-session-btn')){const btn=document.createElement('button');btn.type='button';btn.className='primary v132-edit-session-btn';btn.style.marginTop='16px';btn.textContent='✏️ 修改這一將';btn.onclick=()=>v132EditSession(id);del.insertAdjacentElement('beforebegin',btn)}}
 </script>
 
 
@@ -13830,8 +13910,8 @@ function v155ToggleScores(btn){const card=btn?.closest('.v155-score-card');if(!c
 function v155EnhanceMemberStats(){
   const box=document.querySelector('#roomMemberStatsModal .member-stats-box');if(!box||box.querySelector('.v155-power-card'))return
   const name=box.querySelector('.member-stats-title')?.textContent?.trim();if(!name)return
-  const allSs=roomSessions(currentRoomId),playerSs=allSs.filter(ss=>Object.prototype.hasOwnProperty.call(sessionNets(ss),name))
-  const stat=aggregateSessions(playerSs).find(x=>x.name===name);if(!stat)return
+  const playerSs=v188FilteredRoomSessions().filter(ss=>Object.prototype.hasOwnProperty.call(sessionNets(ss),name))
+  const stat=aggregateSessions(playerSs).find(x=>x.name===name)||{name,handAppearances:0,sessions:0}
   const grid=box.querySelector('.career-grid');if(grid)grid.insertAdjacentHTML('afterend',v155PowerHtml(stat,playerSs))
 }
 const v155OldOpenRoomMemberStats=openRoomMemberStats
@@ -13869,7 +13949,7 @@ function v181RefreshLatestPoint(){
   const last=hands?.at(-1)||previous?.h
   const point=last&&last.result==='胡牌'?v181PointText(last,last.discarder,previous?.stake):'';
   const payers=previous?Object.keys(last?.changes||{}):P
-  const payerDetails=last&&last.result==='自摸'?payers.filter(p=>p!==last.winner).map(p=>p+' '+v181PointText(last,p,previous?.stake)).join('・'):'';
+  const payerDetails=last&&last.result==='自摸'?payers.filter(p=>p!==last.winner).map(p=>{const pnt=v181PointText(last,p,previous?.stake);return pnt?p+' '+pnt:''}).filter(Boolean).join('・'):'';
   const label=last?('最新一筆：'+(last.winner||'')+' '+last.result+' '+Number(last.tai||0)+'台 '+(payerDetails||point)):'最新一筆：尚未記錄';
   const el=document.getElementById('projectionLatestHand');
   if(el) el.textContent=label;
