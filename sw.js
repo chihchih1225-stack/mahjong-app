@@ -1,5 +1,5 @@
-/* 誰與爭鋒 V187-4 Service Worker - viewer projection and centered ticker 20261128 */
-const CACHE_NAME='mahjong-pwa-V187-4-20261128';
+/* 誰與爭鋒 V187-5 Service Worker - simplify history statistics 20261129 */
+const CACHE_NAME='mahjong-pwa-V187-5-20261129';
 const APP_SHELL=['/','/manifest.webmanifest'];
 
 

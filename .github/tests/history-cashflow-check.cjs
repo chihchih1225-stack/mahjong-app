@@ -20,7 +20,7 @@ async function check(browser,options){
       const a={id:'leg1',roomId:'room',roomName:'測試房',seriesId:'series',seriesIndex:1,
         startedAt:'2026-11-28T11:00:00Z',endedAt:'2026-11-28T12:00:00Z',players,
         nets:{甲:150,乙:-90,丙:-30,丁:-30},seatMap:seatMap(players),hands:[
-          {result:'胡牌',winner:'甲',discarder:'乙',changes:{甲:60,乙:-60},round:'東1'},
+          {result:'胡牌',winner:'甲',discarder:'乙',changes:{甲:60,乙:-60},round:'東1',patterns:['MIGI']},
           {result:'自摸',winner:'甲',changes:{甲:90,乙:-30,丙:-30,丁:-30},round:'東2'},
           {result:'流局',changes:{},round:'東3'}
         ]};
@@ -55,8 +55,11 @@ async function check(browser,options){
           cells:[...table?.tBodies[0].rows||[]].flatMap(tr=>[...tr.cells].map(td=>td.innerText)),
           beforeStats:!root.previousElementSibling?.matches('.trend-chart')&&root.parentElement.children[3]===root};
       };
+      const statsCards=id=>[...document.querySelectorAll('#'+id+' .career-grid .career-stat')].map(el=>el.textContent);
       showSessionDetail('single');
       const one=read('#sessionDetailModal .history-cashflow');
+      const singleCards=statsCards('sessionDetailModal');
+      const singleHands=document.querySelector('#sessionDetailModal').textContent;
       showSessionDetail('old');
       const old=read('#sessionDetailModal .history-cashflow');
       showSessionDetail('leg1');
@@ -66,7 +69,9 @@ async function check(browser,options){
       document.getElementById('sessionDetailModal').remove();
       v132OpenSeries(['leg2','leg1']);
       const series=read('#v132SeriesModal .history-cashflow');
+      const seriesCards=statsCards('v132SeriesModal');
       return {one,old,first,second,series,unchanged:JSON.stringify(appData.sessions)===before,
+        singleCards,seriesCards,singleHands,migiTotal:aggregateSessions([single]).find(row=>row.name==='甲')?.migi,
         noLiveStateChange:balances.外部1===9999&&liveViewerMode&&P[0]==='外部1',
         normal:rows(historyCashflowData([a,b])),official,
         saved:rows(historyCashflowData([a,proof])),alias:rows(historyCashflowData([alias])),
@@ -76,6 +81,15 @@ async function check(browser,options){
     });
     const {one,old,first,second,series,normal,official,saved,alias,stale,gap,missing,draw}=results;
     assert.ok(one.beforeStats&&series.beforeStats);
+    assert.equal(results.singleCards.length,4);
+    assert.equal(results.seriesCards.length,5);
+    for(const card of [...results.singleCards,...results.seriesCards]){
+      assert.doesNotMatch(card,/MIGI/i);
+      assert.match(card,/放槍.+次/);
+      assert.match(card,/最高水位.+最低水位/);
+    }
+    assert.match(results.singleHands,/MIGI/);
+    assert.equal(results.migiTotal,1);
     assert.deepEqual(one.cols,['玩家 ↓ / 對手 →','甲','乙','丙','丁','合計']);
     assert.ok(one.cells.includes('+90')&&one.cells.includes('-90'));
     assert.ok(old.empty);

@@ -10572,7 +10572,7 @@ function sessionDetailStatsHtml(ss){
 
   const stats=Object.fromEntries(players.map(p=>[p,{
     wins:0,selfdraws:0,discards:0,gotDiscarded:0,gotSelfdrawn:0,
-    high:0,low:0,current:0,migi:0,wonFrom:{},lostTo:{},selfdrawnBy:{}
+    high:0,low:0,current:0,wonFrom:{},lostTo:{},selfdrawnBy:{}
   }]))
   const duel={}
   const handCounts={win:0,selfdraw:0,fraud:0,draw:0,other:0}
@@ -10604,9 +10604,6 @@ function sessionDetailStatsHtml(ss){
     }else if(h.result==='詐胡') handCounts.fraud++
     else if(h.result==='流局') handCounts.draw++
     else handCounts.other++
-
-
-    if(h.winner && stats[h.winner] && Array.isArray(h.patterns) && h.patterns.includes('MIGI')) stats[h.winner].migi++
 
 
     players.forEach(p=>{
@@ -10649,7 +10646,6 @@ function sessionDetailStatsHtml(ss){
       胡過：${relationText(stats[p].wonFrom)}<br>
       被胡：${relationText(stats[p].lostTo)}<br>
       被誰自摸：${relationText(stats[p].selfdrawnBy)}<br>
-      MIGI：${stats[p].migi||0} 次<br>
       最高水位 ${money(stats[p].high)}・最低水位 ${money(stats[p].low)}
     </div>
   </div>`).join('')
@@ -12591,7 +12587,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V187-4'
+  const APP_VERSION='V187-5'
   let refreshing=false
   let updatePromptOpen=false
 
