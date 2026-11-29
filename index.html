@@ -3312,7 +3312,10 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
     </div>
     <div class="projection-pattern-row"><button type="button" onclick="togglePatterns()">＋ 特殊牌型</button><span id="projectionPatternSummary">未選</span></div>
     <div id="projectionCalcPreview" class="projection-calc-preview">選好結果與玩家後會顯示金額</div>
-    <button type="button" class="projection-save-hand" onclick="saveHand()">記錄這一把</button>
+    <div class="projection-hand-actions">
+      <button type="button" class="projection-save-hand" onclick="saveHand()">記錄這一把</button>
+      <button type="button" id="projectionUndoHand" class="projection-undo-hand" onclick="undoHand()" disabled>撤銷這一筆</button>
+    </div>
   </div>
 
 
@@ -11007,6 +11010,8 @@ function projectionPickResult(value){
 }
 function syncProjectionScorePanel(){
   const panel=document.getElementById('projectionScorePanel'); if(!panel) return
+  const undo=document.getElementById('projectionUndoHand')
+  if(undo) undo.disabled=!hands.length||liveViewerMode||finishDetailedGameInFlight||remoteSessionClosingRequested||!!recorderSync?.completed
   panel.querySelectorAll('[data-proj-result]').forEach(btn=>btn.classList.toggle('active',btn.dataset.projResult===result))
   const tv=document.getElementById('projectionTaiValue'); if(tv) tv.textContent=`${tai} 台`
   const tr=document.getElementById('projectionTaiRow'); if(tr) tr.classList.toggle('hidden',result==='流局'||result==='詐胡')
@@ -12738,7 +12743,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V188'
+  const APP_VERSION='V189'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -14437,6 +14442,23 @@ html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-car
   html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card #projectionLatestHand{
     min-height:54px!important;
   }
+}
+</style>
+<style id="v189-projection-hand-actions">
+#game .projection-hand-actions{
+  display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:6px;align-items:stretch;
+}
+html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-hand-actions .projection-save-hand{
+  margin:0!important;min-height:44px!important;font-size:clamp(13px,1.7vw,24px)!important;
+}
+#game .projection-undo-hand{
+  width:100%;padding:2px;border:1px solid #dab3c1;border-radius:9px;
+  background:#fff3f7;color:#733851;font-size:clamp(12px,1.25vw,18px);font-weight:800;touch-action:manipulation;cursor:pointer;
+}
+#game .projection-undo-hand:disabled{background:#eee6ed;color:#6e6271;opacity:.7;cursor:default}
+@media(orientation:portrait) and (max-width:600px){
+  #game .projection-hand-actions{grid-template-columns:minmax(0,1fr)}
+  #game .projection-undo-hand{min-height:44px}
 }
 </style>
 </body>

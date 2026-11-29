@@ -90,6 +90,80 @@ async function check(browser,viewport,iphone) {
   } finally {await context.close();}
 }
 
+async function checkUndo(browser,viewport,iphone) {
+  const context=await browser.newContext({...(iphone ? devices['iPhone 13'] : {}),viewport,serviceWorkers:'block'});
+  try {
+    const page=await context.newPage(), errors=[], dialogs=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('dialog',d=>{dialogs.push(d.message());return d.dismiss();});
+    await page.route('**/*',r=>r.request().isNavigationRequest() && r.request().url()===url
+      ?r.fulfill({contentType:'text/html',body:html}):r.abort());
+    await page.goto(url);
+    const click=(selector)=>page.locator(selector)[iphone?'tap':'click']();
+    const undo=page.locator('#projectionUndoHand');
+    const normalUndo=page.locator('.game-history-card .undo-btn');
+    const inspect=()=>page.evaluate(()=>({count:hands.length,balances,ledger:seriesCashflowLedger,roundIndex,dealer,repeats}));
+    await page.evaluate(()=>{
+      P=['阿浩','學姐','飛帆','麻俠'];seats=['麻俠','學姐','飛帆','阿浩'];recorderPlayer='學姐';dealer='飛帆';
+      dealerSeatIndex=2;roundIndex=1;repeats=0;selectedStake='100/20';currentRule=stakeRules[selectedStake];
+      balances={阿浩:0,學姐:0,飛帆:0,麻俠:0};hands=[];seriesCashflowLedger=emptyCashflow(P);seriesCashflowBase=emptyCashflow(P);
+      liveViewerMode=false;show('game');renderGame();document.documentElement.requestFullscreen=undefined;
+    });
+    if(viewport.height>viewport.width) assert.ok(await normalUndo.isVisible());
+    assert.equal(await undo.isVisible(),false);
+    await page.evaluate(()=>toggleProjectionMode());
+    assert.ok(await undo.isVisible());
+    assert.ok(await undo.isDisabled());
+    assert.equal(await normalUndo.isVisible(),false);
+
+    const before=await inspect();
+    await click('#projectionScorePanel [data-proj-result="自摸"]');
+    await click('#playerStats .pos-bottom');
+    await click('#projectionTaiRow button[onclick="addTai(2)"]');
+    await click('.projection-save-hand');
+    const first=await inspect();
+    assert.equal(first.count,1);
+    assert.notDeepEqual(first.balances,before.balances);
+    assert.notDeepEqual(first.ledger,before.ledger);
+    const firstLatest=await page.locator('#projectionLatestHand').textContent();
+    assert.match(firstLatest,/學姐 自摸 2台/);
+    assert.ok(await undo.isEnabled());
+
+    await click('#projectionScorePanel [data-proj-result="流局"]');
+    await click('.projection-save-hand');
+    assert.equal((await inspect()).count,2);
+    await click('#projectionUndoHand');
+    assert.deepEqual(await inspect(),first);
+    assert.equal(await page.locator('#projectionLatestHand').textContent(),firstLatest);
+    await click('#projectionUndoHand');
+    assert.deepEqual(await inspect(),before);
+    assert.match(await page.locator('#history').textContent(),/還沒有紀錄/);
+    assert.ok(await undo.isDisabled());
+    assert.ok(await page.locator('#game').evaluate(e=>e.classList.contains('projection-mode')));
+
+    // Undo restores the original hand to the scoring form. Re-record it, then
+    // verify the normal recorder control still works after leaving projection.
+    await click('.projection-save-hand');
+    assert.deepEqual(await inspect(),first);
+    await page.evaluate(()=>toggleProjectionMode());
+    if(viewport.width>viewport.height) await page.setViewportSize({width:viewport.height,height:viewport.width});
+    await click('.game-history-card .undo-btn');
+    assert.deepEqual(await inspect(),before);
+
+    await page.setViewportSize(viewport);
+    await page.evaluate(()=>{
+      saveHand();liveViewerMode=true;v32RenderViewerDashboard();toggleProjectionMode();
+    });
+    assert.equal((await inspect()).count,1);
+    assert.equal(await undo.isVisible(),false);
+    assert.ok(await undo.isDisabled());
+    await page.evaluate(()=>undoHand());
+    assert.deepEqual(await inspect(),first);
+    assert.deepEqual(dialogs,[]);
+    assert.deepEqual(errors,[]);
+  } finally {await context.close();}
+}
+
 (async()=>{
   const chromiumBrowser=await chromium.launch({...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   let webkitBrowser;
@@ -98,11 +172,19 @@ async function check(browser,viewport,iphone) {
       await check(chromiumBrowser,{width,height},false);
       console.log('PASS Chromium',width,height);
     }
+    for(const [width,height] of [[874,402],[667,375],[390,844],[320,568]]){
+      await checkUndo(chromiumBrowser,{width,height},false);
+      console.log('PASS Chromium recorder undo',width,height);
+    }
     if(existsSync(webkit.executablePath())){
       webkitBrowser=await webkit.launch();
       for(const [width,height] of [[874,402],[844,390],[667,375]]){
         await check(webkitBrowser,{width,height},true);
         console.log('PASS WebKit touch',width,height);
+      }
+      for(const [width,height] of [[844,390],[667,375],[390,844],[320,568]]){
+        await checkUndo(webkitBrowser,{width,height},true);
+        console.log('PASS WebKit touch recorder undo',width,height);
       }
     }
   } finally {await chromiumBrowser.close();if(webkitBrowser) await webkitBrowser.close();}

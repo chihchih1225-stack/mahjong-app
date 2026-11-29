@@ -1,5 +1,5 @@
 /* 誰與爭鋒 V188 Service Worker - navigation, room stats, live history 20261129 */
-const CACHE_NAME='mahjong-pwa-V188-20261129';
+const CACHE_NAME='mahjong-pwa-V189';
 const APP_SHELL=['/','/manifest.webmanifest'];
 
 
