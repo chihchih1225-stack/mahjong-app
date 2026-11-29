@@ -28,3 +28,5 @@ jobs:
         run: |
           node .github/tests/projection-check.cjs
           node .github/tests/projection-controls-check.cjs
+      - name: Check single and series history cashflow
+        run: node .github/tests/history-cashflow-check.cjs

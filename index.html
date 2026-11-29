@@ -2017,6 +2017,16 @@ html body #game.projection-mode .game-cashflow-card{min-width:0!important}
 /* 提款機正負數：僅變更顯示，沿用原始付款帳本 */
 html body #game .cashflow-table td.pos{color:#27845a!important;font-weight:800!important}
 html body #game .cashflow-table td.neg{color:#c64f62!important;font-weight:800!important}
+.history-cashflow{min-width:0;margin:16px 0;padding:13px;border:1px solid var(--line);border-radius:16px}
+.history-cashflow h3{margin:0 0 3px}
+.history-cashflow .cashflow-scroll{max-width:100%;overscroll-behavior-x:contain}
+.history-cashflow .cashflow-table{min-width:400px;border-spacing:3px}
+.history-cashflow .cashflow-table th,.history-cashflow .cashflow-table td{padding:7px 6px}
+.history-cashflow .cashflow-table tbody th{white-space:normal;min-width:68px;max-width:112px;overflow-wrap:anywhere}
+.history-cashflow .cashflow-table td.pos{color:#27845a;font-weight:800}
+.history-cashflow .cashflow-table td.neg{color:#c64f62;font-weight:800}
+.history-cashflow .history-cashflow-swipe{display:none}
+@media(max-width:540px){.history-cashflow .history-cashflow-swipe{display:block}}
 </style>
 
 
@@ -6579,31 +6589,38 @@ function v187CashflowRows(order,sessionHands=hands){
     return {from,against,others,total,unexplained}
   })
 }
-function renderCashflowMatrix(){
-  const el=document.getElementById('cashflowMatrix')
-  if(!el)return
-  if(!P?.length){el.innerHTML='<div class="muted">尚無玩家資料</div>';return}
-  const order=(Array.isArray(seats)&&seats.length===P.length&&seats.every(n=>P.includes(n)))?[...seats]:[...P]
-  const rows=v187CashflowRows(order)
+function cashflowTableHtml(order,rows,{history=false}={}){
   const hasOthers=rows.some(row=>row.others!==0)
-  const hasUnexplained=rows.some(row=>row.unexplained!==0)
-  const cell=(n,cls='')=>`<td class="${cls?cls+' ':''}${n>0?'pos':n<0?'neg':'cashflow-zero'}">${cls?(n===0?'$0':money(n)):(n>0?'+':'')+n.toLocaleString()}</td>`
-  let html='<div class="cashflow-scroll"><table class="cashflow-table"><thead><tr><th>玩家 ↓ / 對手 →</th>'
-  html+=order.map(p=>`<th>${escapeHtml(p)}</th>`).join('')
+  const hasUnexplained=rows.some(row=>row.unexplained!==null&&row.unexplained!==0)
+  const cell=(n,cls='')=>`<td class="${cls?cls+' ':''}${n>0?'pos':n<0?'neg':'cashflow-zero'}">${n===null?'—':cls?(n===0?'$0':money(n)):(n>0?'+':'')+n.toLocaleString()}</td>`
+  const scrollLabel=history?' tabindex="0" role="region" aria-label="提款機對手金額表，可左右滑動"':''
+  let html=`<div class="cashflow-scroll"${scrollLabel}><table class="cashflow-table"><thead><tr><th scope="col">玩家 ↓ / 對手 →</th>`
+  html+=order.map(p=>`<th scope="col">${escapeHtml(p)}</th>`).join('')
   if(hasOthers)html+='<th>離場<br>對手</th>'
   if(hasUnexplained)html+='<th>未分列<br>金額</th>'
   html+='<th>合計</th></tr></thead><tbody>'
   rows.forEach(({from,against,others,total,unexplained})=>{
-    html+=`<tr><th class="cashflow-rowname">${escapeHtml(from)}</th>`
+    html+=`<tr><th scope="row" class="cashflow-rowname">${escapeHtml(from)}</th>`
     against.forEach((n,i)=>{html+=from===order[i]?'<td class="cashflow-zero">—</td>':cell(n)})
     if(hasOthers)html+=cell(others)
     if(hasUnexplained)html+=cell(unexplained)
     html+=cell(total,'cashflow-total')+'</tr>'
   })
   html+='</tbody></table></div>'
-  html+='<div class="cashflow-note">合計是連打累計輸贏。綠色為贏對手，紅色為輸對手。</div>'
-  if(hasUnexplained)html+='<div class="v187-cashflow-explain">未分列金額：已計入累計，但沒有對手明細，例如中途帶入的金額。</div>'
-  el.innerHTML=html
+  html+=history
+    ?'<div class="cashflow-note">綠色為贏對手，紅色為輸對手。合計以正式結算為準，— 表示不適用或沒有結算。</div>'
+    :'<div class="cashflow-note">合計是連打累計輸贏。綠色為贏對手，紅色為輸對手。</div>'
+  if(hasUnexplained)html+=history
+    ?'<div class="v187-cashflow-explain">未分列金額：計入結算，但無法對應到特定對手，例如中途帶入或事後修正的金額。</div>'
+    :'<div class="v187-cashflow-explain">未分列金額：已計入累計，但沒有對手明細，例如中途帶入的金額。</div>'
+  return html
+}
+function renderCashflowMatrix(){
+  const el=document.getElementById('cashflowMatrix')
+  if(!el)return
+  if(!P?.length){el.innerHTML='<div class="muted">尚無玩家資料</div>';return}
+  const order=(Array.isArray(seats)&&seats.length===P.length&&seats.every(n=>P.includes(n)))?[...seats]:[...P]
+  el.innerHTML=cashflowTableHtml(order,v187CashflowRows(order))
 }
 function cashflowReconciles(){
   return v187CashflowRows(P||[]).every(row=>row.unexplained===0)
@@ -6643,12 +6660,12 @@ function v57ResolveCheerFromCurrentMap(){
   return v57CheerPlayerName
 }
 const v187TickerIdle=[
-  '🍀 好牌還在路上，先摸這一張','🎲 四個人一桌，下一張誰都猜不到',
-  '🀄 聽牌先別說，等胡了再大聲','✨ 牌桌沒有劇本，下一把就是新故事',
-  '👀 桌上越安靜，摸牌聲越清楚','🍵 喝口茶再摸，手氣慢慢熱起來',
-  '🎯 平常心出牌，驚喜留給下一摸','🌟 聽牌的距離，有時只差一張',
-  '🀄 有人等一張，有人還在等靈感','🍀 好運正在洗牌，不知道會發到哪家',
-  '🧋 宵夜可以先想，牌還有下一把','🎲 下一張翻開前，四家都有故事'
+  '🀄 說好最後一將，怎麼又有人在洗牌？','👀 嘴上說隨便打，手上捏著不放',
+  '🍀 這張先別敲桌，好運可能在牌底','🎬 這桌沒有劇本，但每把都有反轉',
+  '🧋 宵夜可以先點，結帳還不急','🤫 有人聽牌了嗎？沒人說話才可怕',
+  '🧮 算台先別急，先看誰摸到那一張','🎲 手氣還沒來？它可能在排隊',
+  '🪑 莊家椅看起來很舒服，誰要來換？','💸 先別打開錢包，下一把還沒打完',
+  '🍵 喝口茶，剛剛那張就當沒看見','🙈 摸到想要的那張，表情先收好'
 ]
 let v187TickerBoundEl=null,v187TickerScope='',v187TickerEventKey='',v187TickerPriority=[],v187TickerDeck=[],v187TickerLast=''
 function v187TickerEvents(last){
@@ -6678,7 +6695,7 @@ function v187PlayTicker(el,restart=false){
   el.textContent=next
   v187TickerLast=next
   const width=el.parentElement?.clientWidth||0
-  el.style.animationDuration=`${Math.max(8,Math.min(16,Math.ceil(width/105+next.length*.14)))}s`
+  el.style.animationDuration=`${Math.max(5,Math.min(9,Math.ceil(next.length*.16+(width<360?1:0))))}s`
   if(restart){
     el.style.animationName='none'
     void el.offsetWidth
@@ -6695,7 +6712,7 @@ function v56RenderTicker(){
     setInterval(()=>{
       const wrap=el.parentElement
       if(!document.hidden&&wrap?.getClientRects().length&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)v187PlayTicker(el)
-    },12000)
+    },8000)
   }
   const scope=(liveViewerMode?v32ViewingSessionId:gameStartedAt)||''
   const scopeChanged=scope!==v187TickerScope
@@ -9946,6 +9963,11 @@ async function v37LoadSharedRoomHistory(roomId=currentRoomId,force=false){
         endedAt:rs.ended_at||'',
         tableNumber:Number(rs.table_number||1),
         seatMap:rs.seat_map||{},
+        cashflowSeatNames:Object.fromEntries(winds.flatMap(wind=>{
+          const id=rs.seat_map?.[wind]?.player_id
+          const name=id?canonicalRoomPlayerName(byId[id],roomPlayers):''
+          return name?[[wind,name]]:[]
+        })),
         seriesId:rs.seat_map?._series_id||'',seriesIndex:Number(rs.seat_map?._series_index||0),seriesStartedAt:rs.seat_map?._series_started_at||'',
         place:rs.place||'',stake:rs.stake||'',mode:remoteHands.length?'detailed':'final',players,nets,hands,remote:true
       }
@@ -10651,6 +10673,102 @@ function v1852SessionHandsHtml(ss){
     return '<div style="padding:12px;border:1px solid var(--line);border-radius:14px;margin:9px 0"><b>第 '+(i+1)+' 把・'+escapeHtml(round)+'</b><div style="margin-top:5px">'+escapeHtml(desc)+tai+dealer+patterns+'</div><div class="muted" style="margin-top:6px;line-height:1.8">'+(entries||'此把沒有可顯示的金額明細')+'</div></div>'
   }).join('')+'</section>'
 }
+function historyCashflowSeries(sessions){
+  const ordered=[...sessions]
+  const byIndex=ordered.every(ss=>Number(ss.seriesIndex)>0)&&new Set(ordered.map(ss=>Number(ss.seriesIndex))).size===ordered.length
+  return ordered.sort((a,b)=>(byIndex?Number(a.seriesIndex)-Number(b.seriesIndex):0)||
+    String(a.startedAt||a.createdAt||'').localeCompare(String(b.startedAt||b.createdAt||''))||
+    String(a.id||'').localeCompare(String(b.id||'')))
+}
+function historyCashflowThrough(ss){
+  if(!ss.seriesId)return [ss]
+  const ordered=historyCashflowSeries(appData.sessions.filter(s=>s.seriesId===ss.seriesId&&s.roomId===ss.roomId))
+  const index=ordered.indexOf(ss)
+  return index<0?[ss]:ordered.slice(0,index+1)
+}
+function historyCashflowData(sessions){
+  const ordered=historyCashflowSeries(sessions)
+  const latest=ordered.at(-1)
+  const aliases=new Map()
+  ordered.forEach(ss=>winds.forEach(wind=>{
+    const seat=ss.seatMap?.[wind]
+    const name=canonicalPlayerName(ss.cashflowSeatNames?.[wind])
+    if(!seat||!name)return
+    for(const old of [seat.player_id,seat.name].map(canonicalPlayerName).filter(Boolean)){
+      aliases.set(old,aliases.has(old)&&aliases.get(old)!==name?'':name)
+    }
+  }))
+  const name=value=>{const key=canonicalPlayerName(value);return aliases.get(key)||key}
+  const seatOrder=ss=>winds.map(wind=>name(ss.cashflowSeatNames?.[wind]||ss.seatMap?.[wind]?.name)).filter(Boolean)
+  const order=new Set(latest?seatOrder(latest):[])
+  const totals=new Map(),missingTotals=new Set()
+  const matrix=()=>Object.create(null)
+  let ledger=matrix(),hasDetail=false,coveredThrough=-1
+  const add=(target,rawFrom,rawTo,amount)=>{
+    const from=name(rawFrom),to=name(rawTo)
+    if(!from||!to||from===to||!Number.isFinite(amount)||amount<=0)return false
+    target[from]??=matrix();target[from][to]=(target[from][to]||0)+amount
+    return true
+  }
+  // A saved snapshot is cumulative. If a leg is missing, do not mix its snapshot
+  // with settlement totals from a smaller set of rounds.
+  const hasSeriesGaps=ordered.some((ss,i)=>Number(ss.seriesIndex)>0&&Number(ss.seriesIndex)!==i+1)
+  ordered.forEach((ss,i)=>{
+    const nets=sessionNets(ss)
+    const known=new Map()
+    Object.entries(nets).forEach(([raw,amount])=>{
+      const player=name(raw)
+      if(!player)return
+      known.set(player,(known.get(player)||0)+amount)
+      totals.set(player,(totals.get(player)||0)+amount)
+    })
+    for(const player of new Set([...seatOrder(ss),...(ss.players||[]).map(name),...known.keys()].filter(Boolean))){
+      order.add(player)
+      if(!known.has(player))missingTotals.add(player)
+    }
+    let completeHands=ss.hands?.length>0
+    for(const hand of ss.hands||[]){
+      if(!hand){completeHands=false;continue}
+      const changes=matrix()
+      Object.entries(hand.changes||hand.payments||{}).forEach(([raw,value])=>{
+        const player=name(raw),amount=Number(value)
+        if(player&&Number.isFinite(amount))changes[player]=(changes[player]||0)+amount
+      })
+      const transfers=v147HistoricalHandTransfers({...hand,winner:name(hand.winner),discarder:name(hand.discarder),changes})
+      let knownHand=hand?.result==='流局'||hand?.result==='draw'
+      for(const t of transfers)knownHand=add(ledger,t.from,t.to,t.amount)||knownHand
+      hasDetail=hasDetail||knownHand
+      completeHands=completeHands&&knownHand
+    }
+    const snapshot=hasSeriesGaps?null:mergeLiveCashflowSnapshot(ss.seatMap?._series_cashflow_base,ss.seatMap?._series_cashflow_snapshot)
+    const saved=matrix()
+    let hasSavedTransfer=false
+    Object.entries(snapshot||{}).forEach(([from,row])=>Object.entries(row||{}).forEach(([to,amount])=>{
+      hasSavedTransfer=add(saved,from,to,Number(amount))||hasSavedTransfer
+    }))
+    // Do not accept an empty/stale snapshot that omits a transfer we can verify.
+    if(hasSavedTransfer&&Object.entries(ledger).every(([from,row])=>
+      Object.entries(row).every(([to,n])=>(saved[from]?.[to]||0)>=n))){
+      ledger=saved;hasDetail=true;coveredThrough=i
+    }else if(completeHands&&coveredThrough===i-1)coveredThrough=i
+  })
+  const names=cashflowParticipantNames([...order],ledger)
+  const rows=names.map(from=>{
+    const against=names.map(to=>(ledger[to]?.[from]||0)-(ledger[from]?.[to]||0))
+    const total=missingTotals.has(from)||!totals.has(from)?null:totals.get(from)
+    const unexplained=total===null?null:total-against.reduce((a,n)=>a+n,0)
+    return {from,against,others:0,total,unexplained}
+  })
+  return {names,rows,hasDetail,incomplete:hasSeriesGaps||coveredThrough<ordered.length-1}
+}
+function historyCashflowHtml(sessions,{series=false}={}){
+  const {names,rows,hasDetail,incomplete}=historyCashflowData(sessions)
+  const scope=series?'整次連打累計':sessions.length>1?'連打累計到這一將':'本將對手輸贏'
+  const content=hasDetail&&names.length>1
+    ?`<div class="muted">${scope}<span class="history-cashflow-swipe">表格可左右滑動</span></div>${cashflowTableHtml(names,rows,{history:true})}${incomplete?'<div class="cashflow-note">有些對手明細沒有保存，表格只列可查到的金額。</div>':''}`
+    :'<div class="career-note">沒有保存對手金額明細，請以上方結算為準。</div>'
+  return `<section class="history-cashflow cashflow-card"><h3>🏧 誰是提款機</h3>${content}</section>`
+}
 function showSessionDetail(id){
   ensureAppData(); const ss=appData.sessions.find(s=>s.id===id); if(!ss) return
   const old=document.getElementById('sessionDetailModal'); if(old) old.remove()
@@ -10662,6 +10780,7 @@ function showSessionDetail(id){
   const missingScoreHtml=missingScorePlayers.length?`<div class="career-note" style="margin-top:8px">⚠️ ${missingScorePlayers.map(escapeHtml).join('、')}：舊資料只有參與紀錄，沒有結算分數，因此不以 $0 計算。</div>`:''
   const sessionTotal=netEntries.reduce((sum,[,v])=>sum+Number(v||0),0)
   const totalHtml=`<div class="session-head" style="margin-top:8px;padding-top:10px;border-top:2px solid var(--line)"><b>單場加總</b><b style="color:${sessionTotal===0?'#6caa8b':'#cf7f91'}">${sessionTotal===0?'0':money(sessionTotal)}</b></div><div class="muted" style="text-align:right;margin-top:4px">${sessionTotal===0?'✓ 本場收支吻合':'⚠️ 本場收支不為 0，請檢查紀錄'}</div>`
+  const cashflowHtml=historyCashflowHtml(historyCashflowThrough(ss))
   const statsHtml=sessionDetailStatsHtml(ss)
   const perHandHtml=v1852SessionHandsHtml(ss)
   const chartPlayers=[...new Set([...(ss.players||[]),...Object.keys(sessionNets(ss))])]
@@ -10672,7 +10791,7 @@ function showSessionDetail(id){
   const chartHands=chartNeedsCorrection?[...(ss.hands||[]),{result:'結算校正',round:'正式結算',changes:correction}]:ss.hands||[]
   const handsHtml=(ss.hands||[]).length?`<div style="margin-top:16px"><h3>本場輸贏折線圖</h3><div class="trend-chart">${trendChartHtml(chartHands,chartPlayers,true)}</div>${chartNeedsCorrection?'<div class="career-note" style="margin-top:8px">最後一點為正式結算校正（不是新增牌局）；逐把資料與正式結算均未修改。</div>':''}</div>`:''
   const div=document.createElement('div'); div.id='sessionDetailModal'; div.className='modal';
-  div.innerHTML=`<div class="modal-box session-detail-box" style="max-width:720px"><div class="toprow session-detail-sticky"><div><div class="muted">${escapeHtml(ti.range)}</div><h2 style="margin:3px 0">${ss.roomName||'牌局'}</h2><div class="session-duration-chip">⏱️ 本場耗時 ${escapeHtml(ti.duration)}</div></div><div class="modal-nav-actions"><button class="session-back-btn" onclick="document.getElementById('sessionDetailModal').remove();returnToCurrentRoom()">← 返回房間</button><button class="modal-close-round" onclick="document.getElementById('sessionDetailModal').remove()" aria-label="關閉">×</button></div></div><div class="career-note">${ss.stake||''}${ss.place?'・'+ss.place:''}</div><div style="margin-top:14px">${rows}${missingScoreHtml}${totalHtml}</div>${statsHtml}${handsHtml}${perHandHtml}<button class="secondary danger-soft session-delete-btn" onclick="deleteSessionById('${ss.id}')">刪除這一將</button></div>`
+  div.innerHTML=`<div class="modal-box session-detail-box" style="max-width:720px"><div class="toprow session-detail-sticky"><div><div class="muted">${escapeHtml(ti.range)}</div><h2 style="margin:3px 0">${ss.roomName||'牌局'}</h2><div class="session-duration-chip">⏱️ 本場耗時 ${escapeHtml(ti.duration)}</div></div><div class="modal-nav-actions"><button class="session-back-btn" onclick="document.getElementById('sessionDetailModal').remove();returnToCurrentRoom()">← 返回房間</button><button class="modal-close-round" onclick="document.getElementById('sessionDetailModal').remove()" aria-label="關閉">×</button></div></div><div class="career-note">${ss.stake||''}${ss.place?'・'+ss.place:''}</div><div style="margin-top:14px">${rows}${missingScoreHtml}${totalHtml}</div>${cashflowHtml}${statsHtml}${handsHtml}${perHandHtml}<button class="secondary danger-soft session-delete-btn" onclick="deleteSessionById('${ss.id}')">刪除這一將</button></div>`
   document.body.appendChild(div)
 }
 
@@ -10924,13 +11043,12 @@ function v32ViewerStatsHtml(projected=document.getElementById('game')?.classList
   })
 
 
-  // 一般直播維持東家在下，投影則與計分畫面同樣從記錄者視角顯示。
-  const posBySeat=['bottom','right','top','left']
+  // 直播和觀眾投影都跟計分者使用同一個座位視角。
   return seats.map((p,seatIndex)=>{
     const c=counts[p]||{win:0,self:0,discard:0}
     const n=Number(balances[p]||0)
     const wind=winds[seatIndex]||''
-    const pos=projected?getTablePosition(p):(posBySeat[seatIndex]||'top')
+    const pos=getTablePosition(p)
     const water=projected?`<div aria-hidden="true" class="water ${n>=0?'high':'low'}" style="height:${getWaterHeight(n)}%"></div>`:''
     const dealerTag=p===dealer?`<span class="viewer-dealer-tag">${projected&&repeats>0?'莊・連'+repeats:'莊'}</span>`:''
     return `<div class="viewer-player-card pos-${pos} ${p===dealer?'dealer':''}">${water}<div class="viewer-player-top"><span class="viewer-player-name">${escapeHtml(wind)}家・${escapeHtml(p)} ${dealerTag}</span><span class="viewer-player-money" style="color:${n>=0?'#6caa8b':'#cf7f91'}">${n>=0?'+':''}$${n.toLocaleString()}</span></div><div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div></div>`
@@ -12473,7 +12591,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V187-3'
+  const APP_VERSION='V187-4'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -13577,8 +13695,9 @@ function v132OpenSeries(ids){
   const chartHands=needsSettlementPoint?[...combinedHands,{result:'結算校正',round:'正式結算',changes:settlementDifferences}]:combinedHands
   const aggregateChart=combinedHands.length?
     `<div style="margin-top:16px"><h3>連打累積輸贏走勢</h3><div class="trend-chart">${trendChartHtml(chartHands,players,true)}</div>${needsSettlementPoint?'<div class="career-note" style="margin-top:8px">最後一點為正式結算校正（非實際牌局）；逐把紀錄與原始金流未修改。</div>':''}</div>`:''
+  const cashflowHtml=historyCashflowHtml(sessions,{series:true})
   const detailHtml=sessions.map((ss,i)=>`<button class="secondary" style="margin-top:7px;text-align:left;width:100%;font-size:13px" onclick="document.getElementById('v132SeriesModal')?.remove();showSessionDetail('${ss.id}')">第 ${i+1} 將・${escapeHtml(ss.stake||'')}・查看／修改 ›</button>`).join('')
-  div.innerHTML=`<div class="modal-box" style="max-width:620px;margin:0 auto;min-width:0"><div class="toprow" style="position:sticky;top:0;z-index:10;background:#fffaf7;padding:8px 0 12px;border-bottom:1px solid var(--line);gap:8px"><h2 style="margin:0;font-size:20px">連打 ${sessions.length} 將・合計</h2><button type="button" class="secondary" style="margin-left:auto;white-space:nowrap;padding:9px 12px" onclick="document.getElementById('v132SeriesModal')?.remove();returnToCurrentRoom()">← 返回房間</button><button class="modal-close-round" onclick="this.closest('.modal').remove()">×</button></div><div class="career-note" style="margin:10px 0 12px">${sameStake?escapeHtml(stake)+'・':''}合併顯示一次打牌的總輸贏</div><div style="padding:2px 12px 10px;background:var(--card,#fff);border-radius:14px">${totalsHtml}</div>${totalSum!==0?`<div class="career-note" style="margin-top:8px">⚠️ 合計不平衡：${money(totalSum)}，請檢查原始牌局</div>`:''}${handCheckNote}${aggregateStats}${aggregateChart}<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;padding:10px 0">原始資料維護（${sessions.length} 將）</summary><div class="career-note">僅供修正個別原始牌局；一般查看以合計結果為準。</div>${detailHtml}</details></div>`
+  div.innerHTML=`<div class="modal-box" style="max-width:620px;margin:0 auto;min-width:0"><div class="toprow" style="position:sticky;top:0;z-index:10;background:#fffaf7;padding:8px 0 12px;border-bottom:1px solid var(--line);gap:8px"><h2 style="margin:0;font-size:20px">連打 ${sessions.length} 將・合計</h2><button type="button" class="secondary" style="margin-left:auto;white-space:nowrap;padding:9px 12px" onclick="document.getElementById('v132SeriesModal')?.remove();returnToCurrentRoom()">← 返回房間</button><button class="modal-close-round" onclick="this.closest('.modal').remove()">×</button></div><div class="career-note" style="margin:10px 0 12px">${sameStake?escapeHtml(stake)+'・':''}合併顯示一次打牌的總輸贏</div><div style="padding:2px 12px 10px;background:var(--card,#fff);border-radius:14px">${totalsHtml}</div>${totalSum!==0?`<div class="career-note" style="margin-top:8px">⚠️ 合計不平衡：${money(totalSum)}，請檢查原始牌局</div>`:''}${cashflowHtml}${handCheckNote}${aggregateStats}${aggregateChart}<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;padding:10px 0">原始資料維護（${sessions.length} 將）</summary><div class="career-note">僅供修正個別原始牌局；一般查看以合計結果為準。</div>${detailHtml}</details></div>`
   document.body.appendChild(div)
 }
 function v132EditSession(id){
@@ -14175,24 +14294,72 @@ html body #game.projection-mode:not(.hidden) .live-ticker-wrap{
 html body #game.projection-mode:not(.hidden) #gameTimeBar{
   max-width:calc(clamp(250px,31%,410px) - 16px)!important;
 }
+html body #game:is(.projection-mode,.live-viewer-mode) .live-ticker-wrap{
+  align-items:center!important;justify-content:center!important;padding-inline:clamp(10px,2vw,28px)!important;
+}
 html body #game:is(.projection-mode,.live-viewer-mode) .live-ticker-track{
-  width:max-content!important;min-width:0!important;max-width:none!important;
-  flex:0 0 auto!important;padding:0!important;
-  animation:v187Ticker 11s ease-in-out infinite;
+  width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+  flex:0 1 auto!important;padding:0!important;text-align:center!important;
+  font-size:clamp(12px,1.32vw,18px)!important;line-height:1.12!important;
+  white-space:normal!important;overflow-wrap:anywhere;
+  animation:v187Ticker 6s ease-in-out infinite;
 }
 @keyframes v187Ticker{
-  0%{transform:translateY(70%);opacity:.15}
-  8%,67%{transform:translateX(0);opacity:1}
-  100%{transform:translateX(-103%);opacity:.45}
+  0%{transform:translateY(4px);opacity:0}
+  9%,91%{transform:translateY(0);opacity:1}
+  100%{transform:translateY(-4px);opacity:0}
 }
 @media (max-width:600px){
-  html body #game.projection-mode:not(.hidden) .live-ticker-wrap{left:8px!important;right:8px!important;top:43px!important;height:24px!important;min-height:24px!important}
+  html body #game.projection-mode:not(.hidden) .live-ticker-wrap{left:8px!important;right:8px!important;top:43px!important;height:30px!important;min-height:30px!important}
   html body #game.projection-mode:not(.hidden) #gameTimeBar{max-width:calc(100% - 112px)!important}
-  html body #game.projection-mode:not(.hidden) :is(.game-status-card,.projection-score-panel,.game-cashflow-card){top:74px!important}
+  html body #game.projection-mode:not(.hidden) :is(.game-status-card,.projection-score-panel,.game-cashflow-card){top:80px!important}
 }
 @media(prefers-reduced-motion:reduce){
   html body #game:is(.projection-mode,.live-viewer-mode) .live-ticker-track{
     animation:none!important;white-space:normal!important;width:100%!important;
+  }
+}
+</style>
+<style id="v187-4-viewer-projection">
+html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-status-card{
+  width:calc(60% - 12px)!important;
+}
+html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-status-card>#playerStats{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-areas:". top top ." "left left right right" ". bottom bottom ."!important;
+}
+html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card{
+  left:60%!important;display:flex!important;flex-direction:column!important;
+  gap:clamp(4px,1.05vh,11px)!important;
+}
+html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card #projectionLatestHand{
+  order:-1!important;margin:0!important;min-height:clamp(46px,11vh,110px)!important;box-sizing:border-box!important;
+  display:flex!important;align-items:center!important;padding:clamp(7px,1.25vw,18px)!important;
+  background:#fff0dd!important;border-color:#ecd3ae!important;color:#563847!important;
+  font-size:clamp(15px,2.1vw,30px)!important;font-weight:900!important;line-height:1.25!important;
+}
+html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card .cashflow-title-row{
+  min-height:0!important;height:auto!important;flex:0 0 auto!important;margin:0!important;
+}
+html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card h2{
+  font-size:clamp(12px,1.35vw,20px)!important;
+}
+html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card .cashflow-table{
+  height:auto!important;border-spacing:2px!important;
+}
+html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card .cashflow-table :is(th,td){
+  height:clamp(18px,4vh,36px)!important;
+  font-size:clamp(9px,.96vw,14px)!important;padding:2px!important;border-radius:9px!important;
+}
+@media(orientation:portrait) and (max-width:600px){
+  html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-status-card{
+    right:8px!important;width:auto!important;bottom:auto!important;height:calc((100% - 94px)*.55)!important;
+  }
+  html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card{
+    left:8px!important;top:calc(86px + (100% - 94px)*.55)!important;
+  }
+  html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card #projectionLatestHand{
+    min-height:54px!important;
   }
 }
 </style>

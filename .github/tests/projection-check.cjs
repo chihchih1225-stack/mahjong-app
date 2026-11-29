@@ -63,6 +63,28 @@ function seatsOk(st,list,layout=true){
   assert.ok(st.children.every(c=>c.position==='relative' && c.box.h>=35 && c.moneyBox.b<=c.box.b+1 && c.moneyBox.y>=c.box.y-1 && c.moneyBox.x>=c.box.x-1 && c.moneyBox.r<=c.box.r+1),JSON.stringify(st));
   return map;
 }
+async function viewerPresentation(page,viewport){
+  const st=await state(page)
+  const [first,...others]=st.children
+  for(const card of others){
+    assert.ok(Math.abs(first.box.w-card.box.w)<1&&Math.abs(first.box.h-card.box.h)<1,JSON.stringify(st))
+  }
+  const dims=await page.evaluate(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect()
+    const textSize=s=>parseFloat(getComputedStyle(document.querySelector(s)).fontSize)
+    const status=box('.game-status-card'),cash=box('.game-cashflow-card')
+    const latest=box('#projectionLatestHand'),matrix=box('#cashflowMatrix')
+    const ticker=document.querySelector('#liveTickerTrack'),track=box('#liveTickerTrack'),wrap=box('#liveTickerWrap')
+    return {cash:cash.width,status:status.width,latestTop:latest.top,matrixTop:matrix.top,
+      latestText:textSize('#projectionLatestHand'),cellText:textSize('.cashflow-table td'),
+      tickerAlign:getComputedStyle(ticker).textAlign,tickerDelta:Math.abs((track.left+track.width/2)-(wrap.left+wrap.width/2)),
+      tickerInset:track.left-wrap.left}
+  })
+  if(viewport.width>viewport.height)assert.ok(dims.cash<dims.status,JSON.stringify(dims))
+  assert.ok(dims.latestTop<dims.matrixTop&&dims.latestText>dims.cellText,JSON.stringify(dims))
+  assert.equal(dims.tickerAlign,'center')
+  assert.ok(dims.tickerDelta<1&&dims.tickerInset>=10,JSON.stringify(dims))
+}
 async function project(page){ await page.evaluate(()=>{document.documentElement.requestFullscreen=undefined; toggleProjectionMode()}); }
 async function check(page,url,html){
   await view(page,url,html);
@@ -102,9 +124,10 @@ async function check(page,url,html){
     await v32LoadLiveSession('testgame',false);
   },fixtures);
   assert.equal((await page.evaluate(()=>window.liveAuditRequests)).length,1,'unchanged live match only fetches metadata');
-  seatsOk(await state(page),['阿西','阿北','阿南','阿東'],false);
+  seatsOk(await state(page),['阿北','阿東','阿西','阿南'],false);
   await project(page);
-  const vm=seatsOk(await state(page),['阿北','阿東','阿西','阿南']);
+  const vm=seatsOk(await state(page),['阿北','阿東','阿西','阿南'],false);
+  await viewerPresentation(page,page.viewportSize());
   assert.ok(vm.left.dealer && vm.left.money===' +$1,200'.trim() && vm.left.water==='92%');
   assert.equal(await page.locator('#playerStats [onclick]').count(),0);
   assert.equal(await page.locator('#projectionScorePanel').isVisible(),false);
@@ -117,17 +140,18 @@ async function check(page,url,html){
     window.projectionFixture.hands=[{result:'selfdraw',winner:'west',payments:{阿北:-100,阿西:500,新上桌的長名字:-200,阿東:-200},balances_after:{阿北:300,阿西:1600,新上桌的長名字:-1000,阿東:-900}}];
     await v32LoadLiveSession('testgame',false);
   });
-  const updated=seatsOk(await state(page),['新上桌的長名字','阿東','阿西','阿北']);
+  const updated=seatsOk(await state(page),['新上桌的長名字','阿東','阿西','阿北'],false);
+  await viewerPresentation(page,page.viewportSize());
   assert.ok(updated.right.dealer && updated.right.text.includes('莊・連2') && updated.bottom.money===' +$300'.trim());
   assert.match(await page.locator('#playerStats .pos-right .viewer-player-meta').textContent(),/自摸 1/);
   await project(page);
-  seatsOk(await state(page),['阿東','阿北','新上桌的長名字','阿西'],false);
+  seatsOk(await state(page),['新上桌的長名字','阿東','阿西','阿北'],false);
   await page.evaluate(async()=>{
     delete window.projectionFixture.session.seat_map._recorder_wind;
     await v32LoadLiveSession('testgame',false);
   });
   await project(page);
-  const legacy=seatsOk(await state(page),['阿西','新上桌的長名字','阿北','阿東']);
+  const legacy=seatsOk(await state(page),['阿西','新上桌的長名字','阿北','阿東'],false);
   assert.ok(legacy.bottom.money===' $-900'.trim());
 }
 async function main(){

@@ -1,5 +1,5 @@
-/* 誰與爭鋒 V187-3 Service Worker - room cashflow summary order 20261127 */
-const CACHE_NAME='mahjong-pwa-V187-3-20261127';
+/* 誰與爭鋒 V187-4 Service Worker - viewer projection and centered ticker 20261128 */
+const CACHE_NAME='mahjong-pwa-V187-4-20261128';
 const APP_SHELL=['/','/manifest.webmanifest'];
 
 

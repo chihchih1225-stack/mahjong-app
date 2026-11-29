@@ -12,7 +12,7 @@ new vm.Script(sw);
 async function historyTests(){
  const g={URLSearchParams,console:{warn(){}},calls:[],fail:true,fixture:{rooms:[{id:'room',name:'fixture',pocketbase:true}],sessions:[{id:'cached',roomId:'room',hands:[{}]}]}};
  await run(`
- const window={},document={getElementById(){return null}};
+ const window={},document={getElementById(){return null}},winds=['東','南','西','北'];
  const pbAuth={record:{id:'owner'},token:'test'}, currentRoomId='room', appData=fixture;
  const localStorage={removeItem(){}}, V140_HIDDEN_LEGACY_KEY='unused';
  const ensureAppData=()=>{},persistAppData=()=>true;

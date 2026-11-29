@@ -2,7 +2,7 @@ require('../../tests/v187-2-room-net.cjs')
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 const src=fs.readFileSync('index.html','utf8');
 const fn=n=>{const m=new RegExp('(?:async )?function '+n+'\\(').exec(src);assert.ok(m,n);const j=src.indexOf('\n}',m.index);return src.slice(m.index,j+2)};
-const names=['v187ShuffleSeats','gamePlayerColors','emptyCashflow','handCashflowTransfers','buildCashflowMatrix','v187CashflowRows','cashflowParticipantNames','mergeLiveCashflowSnapshot','renderCashflowMatrix','buildTrendSeries','renderMoneyPie','v187TickerEvents','v187HandBalanceSnapshot','v187DisplayHandBalances','v187LiveCurrentBalances','v186RenderLiveHands','v186LoadPreviousSeries','v187FindNextLiveSession','v32LoadLiveSession','buildSeatMap','flushRecorderSync','commitHandToCashflowLedger','rollbackHandFromCashflowLedger'];
+const names=['v187ShuffleSeats','gamePlayerColors','emptyCashflow','handCashflowTransfers','buildCashflowMatrix','v187CashflowRows','cashflowParticipantNames','mergeLiveCashflowSnapshot','cashflowTableHtml','renderCashflowMatrix','buildTrendSeries','renderMoneyPie','v187TickerEvents','getTablePosition','v32ViewerStatsHtml','v187HandBalanceSnapshot','v187DisplayHandBalances','v187LiveCurrentBalances','v186RenderLiveHands','v186LoadPreviousSeries','v187FindNextLiveSession','v32LoadLiveSession','buildSeatMap','flushRecorderSync','commitHandToCashflowLedger','rollbackHandFromCashflowLedger'];
 const context={assert,console,canonicalPlayerName:s=>s||'',canonicalRoomPlayerName:p=>p?.display_name||'',escapeHtml:s=>String(s),money:n=>(n<0?'-$':'+$')+Math.abs(n),pbFilterValue:s=>s,v32SessionIsFresh:()=>true,fixtureDate:'2026-11-26 12:00:00.000Z'};
 vm.createContext(context);
 const run=s=>vm.runInContext(s,context);
@@ -55,6 +55,26 @@ P=['A','B','C','D'];balances={A:450,B:550,C:-500,D:-500};dealer='B';repeats=2;
 assert.deepEqual(Array.from(v187TickerEvents({dealer:'B',winner:'B',result:'自摸',changes:{A:-100,B:300,C:-100,D:-100}})).map(x=>x.split(' ')[0]),['🀄','🔥','👑']);
 assert.ok(!v187TickerEvents({dealer:'B',winner:'B',result:'自摸',changes:{B:0}}).some(x=>x.includes('反超')));
 console.log('PASS ticker reports a real self-draw, streak and lead change');
+const getWaterHeight=()=>50;
+seats=['A','B','C','D'];
+const directions=['bottom','right','top','left'];
+const expected=seats.slice();
+for(let i=0;i<4;i++){
+  recorderPlayer=seats[i];
+  const live=v32ViewerStatsHtml(false), projected=v32ViewerStatsHtml(true);
+  for(let j=0;j<4;j++){
+    const pos=directions[(j-i+4)%4];
+    assert.equal(getTablePosition(seats[j]),pos);
+    for(const output of [live,projected]){
+      assert.ok(output.split('<div class="viewer-player-card ').some(card=>
+        card.startsWith('pos-'+pos+' ')&&card.includes(winds[j]+'家・'+seats[j]+' ')));
+    }
+  }
+}
+assert.deepEqual(seats,expected);
+recorderPlayer='';
+assert.equal(getTablePosition('A'),'bottom','legacy fallback retains East below');
+console.log('PASS all four recorder views match scoring, live and projection without mutating seats');
 const old={id:'old',room:'r',status:'completed',players:['A','B','C','D'],recorder:'u',seat_map:{_series_id:'series1',_series_index:1},started_at:fixtureDate};
 const next={id:'next',room:'r',status:'active',players:['A','E','C','D'],recorder:'u',dealer:'A',round:'東1',hand_number:1,seat_map:{_series_id:'series1',_series_index:2,_series_cashflow_snapshot:funds},started_at:fixtureDate,final_balances:{A:800,E:0,C:-300,D:0}};
 let found=[],nextHands=[],lookups=0;
