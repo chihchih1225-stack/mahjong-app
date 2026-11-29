@@ -8,9 +8,9 @@
 </style><main><header><span class="tile">發</span>誰與爭鋒</header><h1>我的牌桌頭像</h1><section class="studio" aria-label="造型預覽"><canvas class="portrait" width="360" height="360" aria-label="大頭像"></canvas><div class="seat"><canvas width="120" height="120" aria-hidden="true"></canvas><b>我</b><span>牌桌預覽</span></div></section><div class="options"></div><button id="save">儲存到這台裝置</button><p id="msg" role="status"></p></main>
 <script>
 const categories=['角色','髮型','表情','服裝','配件','膚色','髮色']
-const haircuts=[['側分短髮','齊瀏海','丸子頭','波浪長髮','長直髮'],['俐落平頭','中分短髮','自然捲','油頭']]
-const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉'],['翡翠襯衫','芋紫帽T','棒球外套','海軍條紋','盤扣上衣','丹寧吊帶'],['無','圓眼鏡','發財帽','太陽眼鏡','金耳環'],['白皙','小麥','古銅'],['自然棕','柔黑','栗紅','奶茶金','霧紫']]
-const limits=[9,5,6,6,5,3,5],key='mahjong-sticker-look-v2'
+const haircuts=[['側分短髮','齊瀏海','丸子頭','波浪長髮','長直髮','雙麻花辮','高馬尾'],['俐落平頭','中分短髮','自然捲','油頭','鳳梨沖天頭','香菇頭']]
+const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉'],['翡翠襯衫','芋紫帽T','棒球外套','海軍條紋','盤扣上衣','丹寧吊帶','荷包蛋圍裙','西瓜球衣','珍奶店員','自摸戰袍'],['無','圓眼鏡','發財帽','太陽眼鏡','金耳環','蚊香眼鏡','骰子髮箍','荷包蛋髮夾','紅中胸章'],['白皙','小麥','古銅'],['自然棕','柔黑','栗紅','奶茶金','霧紫']]
+const limits=[9,7,6,10,9,3,5],key='mahjong-sticker-look-v2'
 let look=[0,0,2,0,0,0,0],active=0
 try{
  const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved)&&saved.length===6)saved.push(0)
@@ -25,7 +25,7 @@ const embedded=window.parent!==window&&new URLSearchParams(location.search).has(
 if(embedded){
  look=[0,0,0,0,0,0,0]
  const parts=(new URLSearchParams(location.search).get('look')||'').split('-').map(Number)
- if(parts.length===limits.length&&parts.every((v,i)=>Number.isInteger(v)&&v>=0&&v<limits[i])&&!(parts[0]===1&&parts[1]===4))look=parts
+ if(parts.length===limits.length&&parts.every((v,i)=>Number.isInteger(v)&&v>=0&&v<limits[i])&&!(parts[0]===1&&parts[1]>=6))look=parts
 }
 const save=document.querySelector('#save')
 save.disabled=true
@@ -35,20 +35,25 @@ function portraitLayers(role,hair,expression,skin,hairColor){
  const tile=document.createElement('canvas');tile.width=tile.height=256
  const animal=role>=2
  const longHair=role===0&&hair===4
- const sheet=longHair?sheets[8]:sheets[(expression>=3?4:0)+(animal?(role<5?2:3):role)]
- const row=longHair?Math.floor(expression/3):animal?(role<5?role-2:role-5):hair
- const c=tile.getContext('2d'),w=sheet.width/3,h=sheet.height/(longHair?2:role>=2&&role<=4?3:4)
- c.drawImage(sheet,(expression%3)*w,row*h,w,h,0,0,256,256)
+ const extraRow=role===0&&hair>=5?hair-5:role===1&&hair>=4?hair-2:-1
+ const sheet=extraRow>=0?sheets[9]:longHair?sheets[8]:sheets[(expression>=3?4:0)+(animal?(role<5?2:3):role)]
+ const row=extraRow>=0?extraRow:longHair?Math.floor(expression/3):animal?(role<5?role-2:role-5):hair
+ const c=tile.getContext('2d'),w=sheet.width/(extraRow>=0?6:3),h=sheet.height/(extraRow>=0?4:longHair?2:role>=2&&role<=4?3:4)
+ c.drawImage(sheet,(extraRow>=0?expression:expression%3)*w,row*h,w,h,0,0,256,256)
  const mask=document.createElement('canvas');mask.width=mask.height=256
  const mc=mask.getContext('2d'),pixels=c.getImageData(0,0,256,256),d=pixels.data
  const matte=mc.createImageData(256,256)
- let top=255
+ let top=255,left=255,right=0
+ const edge=new Uint16Array(256).fill(256)
  for(let i=0;i<d.length;i+=4){
    const r=d[i],g=d[i+1],b=d[i+2],y=Math.floor(i/1024)
    if(y>145&&g-r>20&&b-r>12&&g>b-10){
      const m=matte.data,light=.22*r+.56*g+.22*b
      m[i]=m[i+1]=m[i+2]=light;m[i+3]=Math.min(255,(g-r-16)*12)
-     if(m[i+3]>160&&Math.abs((i/4)%256-128)<5)top=Math.min(top,y)
+     if(m[i+3]>160){
+       const x=(i/4)%256
+       edge[x]=Math.min(edge[x],y);left=Math.min(left,x);right=Math.max(right,x)
+     }
    }else if(!animal){
      // A broad continuous warm-color ramp keeps cheeks, highlights and neck the same tone.
      const clamp=v=>Math.max(0,Math.min(1,v))
@@ -66,52 +71,91 @@ function portraitLayers(role,hair,expression,skin,hairColor){
    }
  }
  c.putImageData(pixels,0,0);mc.putImageData(matte,0,0)
- const layers={tile,mask,top:top/2.56}
+ const center=Math.round((left+right)/2)
+ top=[...edge.slice(center-4,center+5)].sort((a,b)=>a-b)[4]
+ const width=right-left+1
+ // Place a pin on a fully covered patch, allowing for braids over a shoulder.
+ let pinX=center,pinDepth=-1
+ for(let x=center+Math.round(width*.21);x>center;x--){
+   const coverage=255-Math.max(...edge.slice(x-9,x+10))
+   if(coverage>pinDepth){pinX=x;pinDepth=coverage}
+   if(coverage>=36)break
+ }
+ const layers={tile,mask,top:top/2.56,center:center/2.56,width:width/2.56,pinX:pinX/2.56,pinY:(255-Math.max(0,pinDepth)*.48)/2.56}
  faces.set(id,layers);return layers
 }
 const garment=document.createElement('canvas');garment.width=garment.height=256
-function drawOutfit(c,mask,top,outfit){
+function drawOutfit(c,mask,top,center,width,outfit){
  const g=garment.getContext('2d')
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,256,256)
  g.drawImage(mask,0,0)
  g.globalCompositeOperation='source-atop'
  g.setTransform(2.56,0,0,2.56,0,0)
- g.fillStyle=['#92ccae','#c2a9df','#9aaccd','#fff1da','#79b9ad','#f2cc94'][outfit];g.globalAlpha=.87
+ g.fillStyle=['#92ccae','#c2a9df','#9aaccd','#fff1da','#79b9ad','#f2cc94','#ffa98c','#91d5a4','#e1c19d','#936f98'][outfit];g.globalAlpha=.87
  g.fillRect(0,0,100,100);g.globalAlpha=1
  g.strokeStyle='#797383';g.lineWidth=.85
  function shape(path,color){const p=new Path2D(path);g.fillStyle=color;g.fill(p);g.stroke(p)}
- g.save();g.translate(0,top-8);g.scale(1,Math.max(.65,(106-top)/27))
+ g.save();g.translate(center,top);g.scale(width/100,(100-top)/25);g.translate(-50,-5)
  if(outfit===0){shape('M30 0 L50 10 L39 16Z M70 0 L50 10 L61 16Z','#c3e6c7');g.fillRect(49.5,14,1,25)}
  if(outfit===1){shape('M25 0 Q32 15 49 11 Q36 20 25 7Z M75 0 Q67 15 51 11 Q64 20 75 7Z','#ddc9ee');g.fillStyle='#faf4fc';g.fillRect(42,11,1.4,11);g.fillRect(57,11,1.4,11)}
  if(outfit===2){shape('M0 0 L23 0 L14 38 L0 38Z M100 0 L77 0 L86 38 L100 38Z','#fff0d9');g.fillStyle='#f3eddb';g.fillRect(49,0,2,40)}
  if(outfit===3){g.fillStyle='#87a9b4';for(let i=11;i<45;i+=6)g.fillRect(0,i,100,2)}
  if(outfit===4){g.strokeStyle='#f8e7b7';for(let i=11;i<32;i+=7)g.stroke(new Path2D('M44 '+i+' q3 -3 6 0 q3 3 6 0'))}
  if(outfit===5){shape('M27 0 L31 0 L37 14 L63 14 L69 0 L73 0 L70 38 L30 38Z','#859fc0');shape('M43 20 H57 V27 Q49 32 43 27Z','#9eb6d2')}
+ if(outfit===6||outfit===8||outfit===9){
+   const cx=50,cy=17
+   if(outfit===6){shape('M36 18 Q30 11 41 9 Q50 4 57 9 Q70 9 66 19 Q63 26 50 23 Q39 27 36 18Z','#fffbed');g.fillStyle='#f4ad38';g.beginPath();g.ellipse(cx,cy-2,6,5,0,0,Math.PI*2);g.fill()}
+   if(outfit===8){shape('M40 9 H60 L58 26 H42Z','#f6e1ba');g.fillStyle='#785847';for(const [x,y] of [[46,20],[54,20],[49,24]]){g.beginPath();g.arc(x,y,1.7,0,7);g.fill()}g.fillRect(52,5,2.5,7)}
+   if(outfit===9){g.fillStyle='#fff1cc';g.font='bold 13px system-ui';g.textAlign='center';g.fillText('自摸',cx,cy+5)}
+ }
+ if(outfit===7){g.fillStyle='#ed878a';g.fillRect(0,8,100,23);g.fillStyle='#685049';for(let x=10;x<100;x+=13){g.beginPath();g.ellipse(x,16+(x%3)*2,1.1,2.5,.4,0,7);g.fill()}}
  g.restore();g.globalCompositeOperation='source-over'
  c.drawImage(garment,0,0,100,100)
+}
+function extraCenter(role,hair,expression){
+ // The second and fifth columns of the wide atlas sit slightly left of cell center.
+ if((role===0&&hair>=5)||(role===1&&hair>=4))return [50,48,48,50,51,50][expression]
+ return 50
 }
 function paint(canvas,state){
  const [role,hair,expression,outfit,accessory,skin,hairColor]=state
  const c=canvas.getContext('2d');c.setTransform(canvas.width/100,0,0,canvas.height/100,0,0)
- const {tile,mask,top}=portraitLayers(role,role<2?hair:0,expression,role<2?skin:0,role<2?hairColor:0)
- c.drawImage(tile,0,0,100,100);drawOutfit(c,mask,top,outfit)
- const eyes=role===0?[[49,13],[48,13],[52,13],[49,13],[44,12]][hair]:role===1?[[47,13],[48,13],[49,13],[48,13]][hair]:[[38,15],[40,13],[49,13],[47,15],[46,14],[expression>=3?45:40,14],[expression>=3?39:35,18]][role-2]
- const [y,gap]=eyes
- c.save();c.translate(50,0);c.scale(gap/15,1);c.translate(-50,0)
+ const {tile,mask,top,center,width,pinX,pinY}=portraitLayers(role,role<2?hair:0,expression,role<2?skin:0,role<2?hairColor:0)
+ c.drawImage(tile,0,0,100,100);drawOutfit(c,mask,top,center,width,outfit)
+ // Eye positions measured in each source row, with separate happy/grumpy atlases.
+ const humans=role===0?[[49,50,12],[48,49,12],[54,55,13],[49,49,12],[46,48,12],[47,47,13],[50,50,13]]:[[45,47,13],[47,47,13],[48,47,13],[46,46,13],[54,54,13],[48,48,13]]
+ const pets=[[39,39,15],[42,44,13],[46,47,13],[46,48,16],[44,46,16],[41,43,17],[35,38,21]]
+ const anchor=role<2?humans[hair]:pets[role-2]
+ const x=extraCenter(role,hair,expression),y=anchor[expression>=3?1:0],gap=anchor[2]
+ c.save();c.translate(x,y);c.scale(gap/15,1);c.translate(-50,-y)
  c.lineWidth=1.7;c.strokeStyle='#263a30'
  function ellipse(x,y,rx,ry,fill){c.beginPath();c.ellipse(x,y,rx,ry,0,0,2*Math.PI);c.fillStyle=fill;c.fill();c.stroke()}
- if(accessory===1||accessory===3){
-   for(const x of [35,65])ellipse(x,y,10,accessory===1?7:5.5,accessory===1?'#cfac6c28':'#243934')
+ if(accessory===1||accessory===3||accessory===5){
+   for(const x of [35,65])ellipse(x,y,10,accessory===3?5.5:7,accessory===3?'#243934':accessory===5?'#f8e6f4':'#cfac6c28')
    c.stroke(new Path2D('M45 '+y+' q5 -3 10 0 M25 '+y+' l-5 -2 M75 '+y+' l5 -2'))
+   if(accessory===5){c.lineWidth=.9;c.strokeStyle='#ad5296';for(const x of [35,65]){c.beginPath();for(let i=0;i<85;i++){const angle=i*.14,r=i*.071;c.lineTo(x+r*Math.cos(angle),y+r*Math.sin(angle))}c.stroke()}}
  }else if(accessory===2){
-   c.save();c.translate(50,Math.max(12,y-30));c.rotate(-.10)
+   c.save();c.translate(50,Math.max(13,y-29));c.scale(1.45,1.1);c.rotate(-.05)
    const cap=new Path2D('M-19 5 Q-17 -10 0 -8 Q14 -8 18 5 L16 8 L-20 8Z')
    c.fillStyle='#529371';c.fill(cap);c.stroke(cap)
    c.fillStyle='#efe3a2';c.fillRect(-20,5,39,3);c.fillStyle='#fff2c4';c.font='bold 10px system-ui';c.textAlign='center';c.fillText('發',0,4);c.restore()
  }else if(accessory===4){
    c.strokeStyle='#8a5a25';for(const x of [28,72])ellipse(x,y+13,2.1,3,'#f4c656')
  }
+ if(accessory===6||accessory===7){
+   const crown=Math.max(9,y-32)
+   c.strokeStyle='#805a77';c.lineWidth=1.8
+   if(accessory===6){c.stroke(new Path2D('M24 '+(crown+16)+' Q47 '+(crown-11)+' 76 '+(crown+15)))
+     for(const x of [37,62]){c.fillStyle='#fff7e4';c.fillRect(x-5,crown-4,10,10);c.strokeRect(x-5,crown-4,10,10);for(const dx of [-2,2])ellipse(x+dx,crown+1+dx,.7,.7,'#c9555b')}
+   }else{ellipse(69,crown+12,9,5,'#fff8db');ellipse(69,crown+12,3,3,'#edb23e')}
+ }
  c.restore()
+ if(accessory===8){
+   // Pin to the fabric itself, below the central neckline.
+   c.save();c.translate(pinX,pinY);const z=Math.min(1,(100-top)/17);c.scale(z,z)
+   c.fillStyle='#fff8de';c.strokeStyle='#987d65';c.lineWidth=.7;c.fillRect(-5,-6,10,12);c.strokeRect(-5,-6,10,12)
+   c.fillStyle='#ba4954';c.font='bold 10px system-ui';c.textAlign='center';c.fillText('中',0,4);c.restore()
+ }
 }
 const tabs=document.createElement('div'),picks=document.createElement('div');tabs.className='tabs';picks.className='picks'
 document.querySelector('.options').append(tabs,picks)
@@ -121,13 +165,13 @@ function render(){
  picks.replaceChildren()
  ;(active===1?haircuts[look[0]]:labels[active]).forEach((name,i)=>{
    const button=document.createElement('button'),thumb=document.createElement('canvas'),option=[...look]
-   option[active]=i;if(option[0]===1&&option[1]===4)option[1]=0;thumb.width=thumb.height=96;thumb.setAttribute('aria-hidden','true');paint(thumb,option)
+   option[active]=i;if(option[0]===1&&option[1]>=6)option[1]=0;thumb.width=thumb.height=96;thumb.setAttribute('aria-hidden','true');paint(thumb,option)
    button.append(thumb,name);button.setAttribute('aria-pressed',String(look[active]===i))
-   button.onclick=()=>{look[active]=i;if(look[0]===1&&look[1]===4)look[1]=0;statusLine.textContent='';render();picks.children[i].focus({preventScroll:true})};picks.append(button)
+   button.onclick=()=>{look[active]=i;if(look[0]===1&&look[1]>=6)look[1]=0;statusLine.textContent='';render();picks.children[i].focus({preventScroll:true})};picks.append(button)
  })
 }
 async function init(){
- const images=await Promise.all(['girl-pastel.webp','boy-pastel.webp','farm-pastel.webp','pets-pastel.webp','girl-mood.webp','boy-mood.webp','farm-mood.webp','pets-mood.webp','long-straight.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
+ const images=await Promise.all(['girl-pastel.webp','boy-pastel.webp','farm-pastel.webp','pets-pastel.webp','girl-mood.webp','boy-mood.webp','farm-mood.webp','pets-mood.webp','long-straight.webp','extra-hair.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
  sheets.push(...images)
  categories.forEach((name,i)=>{const button=document.createElement('button');button.textContent=name;button.onclick=()=>{active=i;render()};tabs.append(button)})
  render();save.disabled=false

@@ -13633,7 +13633,7 @@ function chooseAccountAvatar(){
   skip.textContent='稍後再選';skip.className='link';skip.style.cssText='display:block;margin:6px 10px 6px auto;min-height:44px'
   const frame=document.createElement('iframe')
   frame.title='選擇我的牌桌頭像';frame.style.cssText='width:100%;height:calc(100% - 58px);border:0'
-  const saved=/^look([0-8]{7})/i.exec(pbAuth.record.avatar||'')
+  const saved=/^look([0-9]{7})/i.exec(pbAuth.record.avatar||'')
   frame.src='/avatar/index.html?account=1'+(saved?'&look='+saved[1].split('').join('-'):'')
   dialog.append(skip,frame);document.body.append(dialog)
   let sending=false
@@ -13642,7 +13642,7 @@ function chooseAccountAvatar(){
     async function receive(e){
       const data=e.data
       if(e.origin!==location.origin||e.source!==frame.contentWindow||data?.type!=='mahjong-avatar-save'||sending)return
-      const valid=Array.isArray(data.look)&&data.look.length===7&&data.look.every((n,i)=>Number.isInteger(n)&&n>=0&&n<[9,5,6,6,5,3,5][i])
+      const valid=Array.isArray(data.look)&&data.look.length===7&&data.look.every((n,i)=>Number.isInteger(n)&&n>=0&&n<[9,7,6,10,9,3,5][i])
       if(!valid||!(data.blob instanceof Blob)||data.blob.type!=='image/png'||data.blob.size>1000000)return
       if(pbAuth?.record?.id!==userId||pbAuth.token!==token){dialog.close();return}
       sending=true;skip.disabled=true
