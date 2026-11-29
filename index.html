@@ -13633,8 +13633,8 @@ function chooseAccountAvatar(){
   skip.textContent='稍後再選';skip.className='link';skip.style.cssText='display:block;margin:6px 10px 6px auto;min-height:44px'
   const frame=document.createElement('iframe')
   frame.title='選擇我的牌桌頭像';frame.style.cssText='width:100%;height:calc(100% - 58px);border:0'
-  const saved=/^look([0-9]{7})/i.exec(pbAuth.record.avatar||'')
-  frame.src='/avatar/index.html?account=1'+(saved?'&look='+saved[1].split('').join('-'):'')
+  const saved=/^look(bg)?([0-9]{7})/i.exec(pbAuth.record.avatar||'')
+  frame.src='/avatar/index.html?account=1'+(saved?'&look='+saved[2].split('').join('-')+(saved[1]?'&backgrounds=1':''):'')
   dialog.append(skip,frame);document.body.append(dialog)
   let sending=false
   avatarDialog=new Promise(resolve=>{
@@ -13647,7 +13647,7 @@ function chooseAccountAvatar(){
       if(pbAuth?.record?.id!==userId||pbAuth.token!==token){dialog.close();return}
       sending=true;skip.disabled=true
       try{
-        const body=new FormData();body.append('avatar',data.blob,'look'+data.look.join('')+'.png')
+        const body=new FormData();body.append('avatar',data.blob,'lookbg'+data.look.join('')+'.png')
         const record=await pbRequest('/api/collections/users/records/'+encodeURIComponent(userId),{method:'PATCH',body})
         if(record.id!==userId||!record.avatar)throw Error('沒有收到已儲存的頭像')
         if(pbAuth?.record?.id===userId&&pbAuth.token===token){savePocketBaseAuth({token,record:{...pbAuth.record,...record}});renderAccountHeader()}

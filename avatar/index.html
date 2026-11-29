@@ -7,29 +7,52 @@
 .studio{background:#eee9f8;border-color:#ded5ef}.portrait{border-color:#fffbff;box-shadow:0 3px 0 #d2c9de}.picks button{background:#f8f5fb;border-color:#e0d9e8}.picks button[aria-pressed=true]{background:#e1f1ec;border-color:#5a8d82}.tabs button{background:#f4f0f8}.tabs button[aria-pressed=true],#save{background:#655779;color:white}
 </style><main><header><span class="tile">發</span>誰與爭鋒</header><h1>我的牌桌頭像</h1><section class="studio" aria-label="造型預覽"><canvas class="portrait" width="360" height="360" aria-label="大頭像"></canvas><div class="seat"><canvas width="120" height="120" aria-hidden="true"></canvas><b>我</b><span>牌桌預覽</span></div></section><div class="options"></div><button id="save">儲存到這台裝置</button><p id="msg" role="status"></p></main>
 <script>
-const categories=['角色','髮型','表情','服裝','配件','膚色','髮色']
+const categories=['角色','髮型','表情','服裝','背景','膚色','髮色']
 const haircuts=[['側分短髮','齊瀏海','丸子頭','波浪長髮','長直髮','雙麻花辮','高馬尾'],['俐落平頭','中分短髮','自然捲','油頭','鳳梨沖天頭','香菇頭']]
-const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉'],['象牙白緞衫','海軍藍西裝','燕麥交疊針織','水洗丹寧外套','黑金雙排扣','陶紅亞麻襯衫','鼠尾草針織衫','珍奶下班了','紅中戴墨鏡','荷包蛋放空中'],['無','玫瑰金圓框','星光貝雷帽','琥珀墨鏡','珍珠耳墜','蚊香眼鏡','骰子髮箍','荷包蛋髮夾','紅中胸章'],['白皙','小麥','古銅'],['自然棕','柔黑','栗紅','奶茶金','霧紫']]
+const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉'],['象牙白緞衫','海軍藍西裝','燕麥交疊針織','水洗丹寧外套','黑金雙排扣','陶紅亞麻襯衫','鼠尾草針織衫','珍奶下班了','紅中戴墨鏡','荷包蛋放空中'],['薰衣草','薄荷綠','奶油白','蜜桃粉','晴空藍','杏仁奶茶','玉石青','晚霞橘','午夜藍'],['白皙','小麥','古銅'],['自然棕','柔黑','栗紅','奶茶金','霧紫']]
 const menswear=['炭灰大學T','靛藍牛仔外套','燕麥麻花衫','學院棒球外套','橄欖工裝襯衫','黑色騎士夾克','藍條紋襯衫','琥珀登山外套','水豚牌咖T','暗槓刺繡衫']
-const limits=[9,7,6,10,9,3,5],key='mahjong-sticker-look-v2'
+const backdrops=[
+ ['#f1e6ff','#cfb6ec'],['#ecfff6','#a9d9c5'],['#fffdf4','#eedcb0'],
+ ['#fff1f3','#ecb6c6'],['#effaff','#a9cdec'],['#fbf1e9','#d7b39c'],
+ ['#e2f5ee','#71a8a5'],['#fff1d9','#ecac95'],['#727997','#333951']
+]
+const limits=[9,7,6,10,9,3,5],key='mahjong-background-look-v1'
+function validLook(parts){
+ return Array.isArray(parts)&&parts.length===limits.length&&
+   parts.every((v,i)=>Number.isInteger(v)&&v>=0&&v<limits[i])&&
+   !(parts[0]===1&&parts[1]>=6)
+}
 let look=[0,0,2,0,0,0,0],active=0
-try{
- const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved)&&saved.length===6)saved.push(0)
- if(Array.isArray(saved)&&saved.length===7&&saved.every((v,i)=>Number.isInteger(v)&&v>=0&&v<limits[i]))look=saved
- else{
-   const old=JSON.parse(localStorage.getItem('mahjong-portrait-preview-1'))
-   if(Array.isArray(old)&&old.length===4&&old.every(v=>Number.isInteger(v)&&v>=0&&v<3))look=[0,old[1],old[2],0,old[3],old[0],0]
- }
-}catch{}
+const params=new URLSearchParams(location.search)
 const sheets=[],faces=new Map(),statusLine=document.querySelector('#msg')
-const embedded=window.parent!==window&&new URLSearchParams(location.search).has('account')
+const embedded=window.parent!==window&&params.has('account')
 if(embedded){
  look=[0,0,0,0,0,0,0]
- const parts=(new URLSearchParams(location.search).get('look')||'').split('-').map(Number)
- if(parts.length===limits.length&&parts.every((v,i)=>Number.isInteger(v)&&v>=0&&v<limits[i])&&!(parts[0]===1&&parts[1]>=6))look=parts
+ const parts=(params.get('look')||'').split('-').map(Number)
+ if(validLook(parts)){
+   if(params.get('backgrounds')!=='1')parts[4]=0
+   look=parts
+ }
+}else{
+ try{
+   const saved=JSON.parse(localStorage.getItem(key))
+   if(validLook(saved))look=saved
+   else{
+     const previous=JSON.parse(localStorage.getItem('mahjong-sticker-look-v2'))
+     if(Array.isArray(previous)&&previous.length===6)previous.push(0)
+     if(validLook(previous)){
+       previous[4]=0
+       look=previous
+     }else{
+       const old=JSON.parse(localStorage.getItem('mahjong-portrait-preview-1'))
+       if(Array.isArray(old)&&old.length===4&&old.every(v=>Number.isInteger(v)&&v>=0&&v<3))look=[0,old[1],old[2],0,0,old[0],0]
+     }
+   }
+ }catch{}
 }
 const save=document.querySelector('#save')
 save.disabled=true
+const clamp=v=>Math.max(0,Math.min(1,v))
 function portraitLayers(role,hair,expression,skin,hairColor){
  const id=[role,hair,expression,skin,hairColor].join('-')
  if(faces.has(id))return faces.get(id)
@@ -43,8 +66,15 @@ function portraitLayers(role,hair,expression,skin,hairColor){
  const mask=document.createElement('canvas');mask.width=mask.height=256
  const mc=mask.getContext('2d'),pixels=c.getImageData(0,0,256,256),d=pixels.data
  const matte=mc.createImageData(256,256)
- let top=255,left=255,right=0
- const edge=new Uint16Array(256).fill(256)
+ let left=255,right=0,shoulder=256
+ // Sample the source studio backdrop above the shoulders on each side.
+ const samples=[]
+ for(const x of [5,250])for(const y of [30,65,100,140]){
+   const i=(y*256+x)*4
+   samples.push([d[i],d[i+1],d[i+2]])
+ }
+ const studio=[0,1,2].map(ch=>samples.map(p=>p[ch]).sort((a,b)=>a-b)[4])
+
  for(let i=0;i<d.length;i+=4){
    const r=d[i],g=d[i+1],b=d[i+2],y=Math.floor(i/1024)
    if(y>145&&g>r+2&&b>r+4){
@@ -55,11 +85,10 @@ function portraitLayers(role,hair,expression,skin,hairColor){
      m[i]=m[i+1]=m[i+2]=light;m[i+3]=Math.min(255,(g-r-2)*11)
      if(m[i+3]>160){
        const x=(i/4)%256
-       edge[x]=Math.min(edge[x],y);left=Math.min(left,x);right=Math.max(right,x)
+       shoulder=Math.min(shoulder,y);left=Math.min(left,x);right=Math.max(right,x)
      }
    }else if(!animal){
      // A broad continuous warm-color ramp keeps cheeks, highlights and neck the same tone.
-     const clamp=v=>Math.max(0,Math.min(1,v))
      const tone=clamp((r-b+5)/26)*clamp((r-g+6)/18)
      const mix=skin===2?.36:skin===1?.17:0
      d[i]=r*(1-mix*.59*tone);d[i+1]=g*(1-mix*.84*tone);d[i+2]=b*(1-mix*tone)
@@ -72,18 +101,25 @@ function portraitLayers(role,hair,expression,skin,hairColor){
        for(let j=0;j<3;j++)d[i+j]+=ink*tint[j]
      }
    }
+   // Remove lilac from the backdrop and the blended pixels along hair and fur.
+   const backdrop=clamp(Math.min((b-r-3)/10,(b-g-7)/17,(b-160)/63,(r-128)/57))
+   if(backdrop>0){
+     const alpha=1-backdrop
+     if(alpha>.04){
+       for(let ch=0;ch<3;ch++)d[i+ch]=(d[i+ch]-backdrop*studio[ch])/alpha
+       d[i+3]=Math.round(255*alpha)
+     }else d[i+3]=0
+   }
+ }
+ // Feather one pixel inward to clear the remaining lavender on the silhouette.
+ const opacity=Uint8Array.from({length:256*256},(_,i)=>d[i*4+3])
+ for(let y=1;y<255;y++)for(let x=1;x<255;x++){
+   const i=y*256+x,a=opacity[i]
+   const edge=Math.min(opacity[i-1],opacity[i+1],opacity[i-256],opacity[i+256])
+   d[i*4+3]=Math.round(.25*a+.75*edge)
  }
  c.putImageData(pixels,0,0);mc.putImageData(matte,0,0)
- const center=Math.round((left+right)/2)
- top=[...edge.slice(center-4,center+5)].sort((a,b)=>a-b)[4]
- const width=right-left+1
- // Place a pin on a fully covered patch, allowing for braids over a shoulder.
- let pinX=center,pinDepth=-1
- for(let x=center+Math.round(width*.21);x>center;x--){
-   const coverage=255-Math.max(...edge.slice(x-9,x+10))
-   if(coverage>pinDepth){pinX=x;pinDepth=coverage}
-   if(coverage>=36)break
- }
+ const center=(left+right)/2,width=right-left+1
  // Continue the same torso silhouette below the original close-up.
  const body=document.createElement('canvas');body.width=body.height=320
  const bc=body.getContext('2d')
@@ -100,7 +136,7 @@ function portraitLayers(role,hair,expression,skin,hairColor){
    let start=-1
    for(let x=0;x<=256;x++){
      const i=(247*256+x)*4,br=d[i],bg=d[i+1],bb=d[i+2]
-     const strand=x<256&&br>bg*1.09&&bg>bb*.94&&bg<145&&br<208
+     const strand=x<256&&d[i+3]>224&&br>bg*1.09&&bg>bb*.94&&bg<145&&br<208
      if(strand&&start<0)start=x
      if(!strand&&start>=0){
        const span=x-start,mid=(start+x-1)/2
@@ -117,12 +153,12 @@ function portraitLayers(role,hair,expression,skin,hairColor){
    }
    tc.putImageData(tail,0,0)
  }
- const layers={tile,tips,mask:body,shoulder:Math.min(...edge)-2,top:top/2.56,center:center/2.56,width:width/2.56,pinX:pinX/2.56,pinY:(255-Math.max(0,pinDepth)*.48)/2.56}
+ const layers={tile,tips,mask:body,shoulder:shoulder-2,center:center/2.56,width:width/2.56}
  faces.set(id,layers);return layers
 }
 const garment=document.createElement('canvas');garment.width=garment.height=320
 function fabricTile(role,outfit){
- const fabric=sheets[role===1?7:5],w=fabric.width/2,h=fabric.height/5
+ const fabric=sheets[role===1?6:5],w=fabric.width/2,h=fabric.height/5
  return [fabric,(outfit%2)*w+1,Math.floor(outfit/2)*h+1,w-2,h-2]
 }
 function drawOutfit(c,mask,shoulder,center,width,role,outfit){
@@ -137,56 +173,18 @@ function drawOutfit(c,mask,shoulder,center,width,role,outfit){
  g.globalCompositeOperation='source-over'
  c.drawImage(garment,0,0,100,100)
 }
-const accessoryBounds=[[13, 87, 230, 95], [267, 53, 233, 150], [522, 89, 236, 95], [85, 294, 87, 185], [264, 333, 239, 100], [538, 279, 200, 205], [13, 576, 230, 144], [315, 557, 137, 171]]
-let spiralFrames
-function prepareSpiralFrames(){
- const bounds=accessoryBounds[4],canvas=document.createElement('canvas')
- canvas.width=bounds[2];canvas.height=bounds[3]
- const ctx=canvas.getContext('2d')
- ctx.drawImage(sheets[6],...bounds,0,0,canvas.width,canvas.height)
- // Let the wearer's expression show through the tinted centers.
- ctx.globalCompositeOperation='destination-out'
- for(const x of [64,175]){
-   ctx.save();ctx.translate(x,50);ctx.scale(34,39)
-   const fade=ctx.createRadialGradient(0,0,.79,0,0,1.02)
-   fade.addColorStop(0,'#000d');fade.addColorStop(1,'#0000')
-   ctx.fillStyle=fade;ctx.fillRect(-1.1,-1.1,2.2,2.2);ctx.restore()
- }
- return canvas
-}
 function paint(canvas,state){
- const [role,hair,expression,outfit,accessory,skin,hairColor]=state
- const c=canvas.getContext('2d');c.setTransform(canvas.width/100,0,0,canvas.height/100,0,0)
- const {tile,tips,mask,shoulder,top,center,width,pinX,pinY}=portraitLayers(role,role<2?hair:0,expression,role<2?skin:0,role<2?hairColor:0)
- // Use the original lilac backdrop to extend the frame around the shoulders.
- c.drawImage(tile,5,5,1,1,0,0,100,100)
+ const [role,hair,expression,outfit,background,skin,hairColor]=state
+ const c=canvas.getContext('2d')
+ c.setTransform(canvas.width/100,0,0,canvas.height/100,0,0)
+ const [light,shadow]=backdrops[background]
+ const gradient=c.createRadialGradient(44,33,5,50,46,76)
+ gradient.addColorStop(0,light);gradient.addColorStop(1,shadow)
+ c.fillStyle=gradient;c.fillRect(0,0,100,100)
+ const {tile,tips,mask,shoulder,center,width}=portraitLayers(role,role<2?hair:0,expression,role<2?skin:0,role<2?hairColor:0)
  c.drawImage(tile,2,2,252,246,10.625,.625,78.75,76.875)
  drawOutfit(c,mask,shoulder,center,width,role,outfit)
  if(role===0&&hair>=3)c.drawImage(tips,10,77.5,80,9.375)
- // Eye height and spacing in the front-facing figurine portraits.
- const people=role===0?[[44,11],[45,11],[47,11],[44,11],[45,11],[45,11],[45,11]]:[[41,11],[41,11],[40,11],[40,11],[46,11],[45,11]]
- const animals=[[36,16],[40,15],[37,12],[44,16],[41,15],[31,18],[29,22]]
- const [y,gap]=role<2?people[hair]:animals[role-2]
- if(!accessory)return
- c.translate(10,0);c.scale(.8,.8)
- const trim=accessoryBounds[accessory-1]
- function wear(x,y,width,maxHeight){
-   const height=Math.min(maxHeight,width*trim[3]/trim[2])
-   c.drawImage(sheets[6],...trim,x-width/2,y-height/2,width,height)
- }
- if(accessory===1||accessory===3)wear(center,y,gap*4.1,23)
- if(accessory===5){
-   const lensWidth=gap*3.8,lensHeight=lensWidth*spiralFrames.height/spiralFrames.width
-   c.drawImage(spiralFrames,center-lensWidth/2,y-lensHeight/2,lensWidth,lensHeight)
- }
- if(accessory===2)wear(center-2,Math.max(12,y-26),role<2?59:66,26)
- if(accessory===4){
-   for(const side of [-1,1])wear(center+side*(gap*1.85),y+12,5.2,9)
- }
- if(accessory===6)wear(center,Math.max(13,y-21),role<2?52:62,33)
- if(accessory===7)wear(center+gap*1.18,y-15,17,12)
- if(accessory===8)wear(pinX,pinY,Math.min(9,100-top),Math.min(13,100-top))
-
 }
 const tabs=document.createElement('div'),picks=document.createElement('div');tabs.className='tabs';picks.className='picks'
 document.querySelector('.options').append(tabs,picks)
@@ -197,7 +195,7 @@ function render(){
  const options=active===1?haircuts[look[0]]:active===3&&look[0]===1?menswear:labels[active]
  options.forEach((name,i)=>{
    const button=document.createElement('button'),thumb=document.createElement('canvas'),option=[...look]
-   option[active]=i;if(active===0)option[4]=0;if(option[0]===1&&option[1]>=6)option[1]=0;thumb.width=thumb.height=96;thumb.setAttribute('aria-hidden','true');
+   option[active]=i;if(option[0]===1&&option[1]>=6)option[1]=0;thumb.width=thumb.height=96;thumb.setAttribute('aria-hidden','true');
    if(active===3){thumb.width=144;thumb.height=72;thumb.style.width='100%';thumb.getContext('2d').drawImage(...fabricTile(look[0],i),0,0,144,72)}
    else paint(thumb,option)
    button.append(thumb,name);button.setAttribute('aria-pressed',String(look[active]===i))
@@ -205,9 +203,8 @@ function render(){
  })
 }
 async function init(){
- const images=await Promise.all(['studio-girl.webp','studio-boy.webp','studio-farm.webp','studio-pets.webp','studio-extra.webp','wardrobe-casual.webp','wardrobe-jewels.webp','wardrobe-men.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
+ const images=await Promise.all(['studio-girl.webp','studio-boy.webp','studio-farm.webp','studio-pets.webp','studio-extra.webp','wardrobe-casual.webp','wardrobe-men.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
  sheets.push(...images)
- spiralFrames=prepareSpiralFrames()
  categories.forEach((name,i)=>{const button=document.createElement('button');button.textContent=name;button.onclick=()=>{active=i;render()};tabs.append(button)})
  render();save.disabled=false
 }
