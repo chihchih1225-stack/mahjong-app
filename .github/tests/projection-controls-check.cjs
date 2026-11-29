@@ -131,11 +131,13 @@ async function checkUndo(browser,viewport,iphone) {
       const placement=await page.evaluate(()=>{
         const seats=document.querySelector('.game-status-card'), panel=document.querySelector('#projectionScorePanel');
         const a=seats.getBoundingClientRect(),b=panel.getBoundingClientRect();
-        const controls=[...document.querySelectorAll('#projectionExitBtn,.projection-phone-foot button,#projectionScorePanel button:not(#projectionPhoneFraud button),#playerStats .player-card')]
+        const cash=document.querySelector('#projectionPhoneCashflowButton').getBoundingClientRect();
+        const exit=document.querySelector('#projectionExitBtn').getBoundingClientRect();
+        const controls=[...document.querySelectorAll('#projectionExitBtn,#projectionPhoneCashflowButton,#projectionScorePanel button:not(#projectionPhoneFraud button),#playerStats .player-card')]
           .map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {text:e.textContent.trim().slice(0,16),height:r.height,width:r.width,reachable:e.contains(hit),inside:r.bottom<=innerHeight+1&&r.right<=innerWidth+1};});
-        return {fits:a.right<=b.left&&b.width>a.width,scroll:panel.scrollHeight-panel.clientHeight,controls};
+        return {fits:a.right<=b.left&&b.width>a.width,headerCash:cash.bottom<=a.top&&cash.right<=exit.left&&Math.abs(cash.top-exit.top)<=1,scroll:panel.scrollHeight-panel.clientHeight,controls};
       });
-      assert.ok(placement.fits&&placement.scroll<=1,JSON.stringify(placement));
+      assert.ok(placement.fits&&placement.headerCash&&placement.scroll<=1,JSON.stringify(placement));
       assert.ok(placement.controls.every(c=>c.height>=44&&c.width>=44&&c.reachable&&c.inside),JSON.stringify(placement));
       await click('.projection-pattern-row button');
       await click('#projectionPhoneDetails [data-pattern="碰碰胡"]');
@@ -155,7 +157,7 @@ async function checkUndo(browser,viewport,iphone) {
     if(await page.evaluate(()=>isProjectionPhoneRecorder())){
       assert.match(await page.locator('#projectionPhoneLatest').textContent(),/學姐 自摸 2 台/);
       const matrixText=await page.locator('#cashflowMatrix').textContent();
-      await click('.projection-phone-foot button');
+      await click('#projectionPhoneCashflowButton');
       const details=page.locator('#projectionPhoneDetails');
       assert.ok(await details.isVisible());
       assert.equal(await details.locator('#projectionPhoneDetailsContent').textContent(),matrixText);
@@ -203,6 +205,7 @@ async function checkUndo(browser,viewport,iphone) {
     });
     assert.equal((await inspect()).count,1);
     assert.equal(await undo.isVisible(),false);
+    assert.equal(await page.locator('#projectionPhoneCashflowButton').isVisible(),false);
     assert.ok(await undo.isDisabled());
     await page.evaluate(()=>undoHand());
     assert.deepEqual(await inspect(),first);
