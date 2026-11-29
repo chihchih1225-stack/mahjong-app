@@ -1,5 +1,5 @@
-/* 誰與爭鋒 V192 Service Worker */
-const CACHE_NAME='mahjong-pwa-V192';
+/* 誰與爭鋒 V193 Service Worker */
+const CACHE_NAME='mahjong-pwa-V193';
 const APP_SHELL=['/','/manifest.webmanifest'];
 
 
@@ -32,7 +32,7 @@ self.addEventListener('fetch',event=>{
 
 
   // HTML / navigation：永遠先拿 Vercel 最新版，離線時才用快取。
-  if(req.mode==='navigate'){
+  if(req.mode==='navigate' && !url.pathname.startsWith('/avatar/')){
     event.respondWith((async()=>{
       try{
         const fresh=await fetch(req,{cache:'no-store'});

@@ -2631,7 +2631,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 
   <div class="card">
     <div class="toprow"><h2>個人戰績</h2><span class="season-chip">ALL TIME</span></div>
-    <div class="profile-row"><div><div class="muted">我的帳號</div><div id="profileNameDisplay" class="profile-name">尚未登入</div><div id="profileEmailDisplay" class="account-email"></div></div><div class="account-chip"><button id="editNicknameBtn" class="link filled-link" onclick="editAccountName()">修改暱稱</button><span id="lockedNicknameChip" class="season-chip hidden">🔒 固定暱稱</span><button class="link" style="color:#b94f5f;background:#fff0f2" onclick="logoutAccount()">登出</button></div></div>
+    <div class="profile-row"><div><button class="link" id="profileAvatarButton" onclick="chooseAccountAvatar()" aria-label="選擇我的頭像">選頭像</button><div class="muted">我的帳號</div><div id="profileNameDisplay" class="profile-name">尚未登入</div><div id="profileEmailDisplay" class="account-email"></div></div><div class="account-chip"><button id="editNicknameBtn" class="link filled-link" onclick="editAccountName()">修改暱稱</button><span id="lockedNicknameChip" class="season-chip hidden">🔒 固定暱稱</span><button class="link" style="color:#b94f5f;background:#fff0f2" onclick="logoutAccount()">登出</button></div></div>
     <div id="myCareerStats" class="career-grid"></div>
   </div>
 
@@ -4096,7 +4096,7 @@ async function pbRequest(path,options={}){
   if(previewHost && !['GET','HEAD','OPTIONS'].includes(method) && !isAuthOnlyRequest){
     throw new Error('V185-1 預覽版僅供唯讀檢查，禁止修改正式牌局資料。')
   }
-  const headers={'Content-Type':'application/json',...(options.headers||{})}
+  const headers=options.body instanceof FormData?{...options.headers}:{'Content-Type':'application/json',...(options.headers||{})}
   if(pbAuth?.token && !headers.Authorization) headers.Authorization=`Bearer ${pbAuth.token}`
   const res=await fetch(PB_BASE_URL+path,{...options,headers})
   let data={}
@@ -4270,7 +4270,16 @@ async function enterAppAfterLogin(){
   await syncRoomsFromPocketBase()
   await handleInviteFromUrl()
 }
+function avatarUrl(record){
+  if(!record?.avatar||!record.id)return ''
+  return PB_BASE_URL+'/api/files/users/'+encodeURIComponent(record.id)+'/'+encodeURIComponent(record.avatar)
+}
 function renderAccountHeader(){
+  const avatarBtn=document.getElementById('profileAvatarButton'),url=avatarUrl(pbAuth?.record)
+  if(avatarBtn){
+    avatarBtn.textContent=url?'換頭像':'選頭像'
+    if(url){const image=new Image(40,40);image.alt='我的頭像';image.style.borderRadius='50%';image.src=url;avatarBtn.prepend(image)}
+  }
   const name=accountDisplayName(pbAuth?.record)
   const email=pbAuth?.record?.email||''
   const n=document.getElementById('profileNameDisplay'); if(n) n.textContent=name||'尚未設定'
@@ -11916,7 +11925,7 @@ syncCurrentRoomMembers = async function(){
     const roomId=currentRoomId
     const filter=encodeURIComponent(`room="${roomId}"`)
     const [memberData,playerData,onlineUserIds]=await Promise.all([
-      pbRequest(`/api/collections/room_members/records?perPage=200&sort=created&filter=${filter}`),
+      pbRequest(`/api/collections/room_members/records?expand=user&fields=id,user,nickname,role,expand.user.id,expand.user.avatar&perPage=200&sort=created&filter=${filter}`),
       pbRequest(`/api/collections/room_players/records?perPage=200&sort=joined_at&filter=${filter}`),
       v73LoadOnlineUserIds(roomId)
     ])
@@ -11940,6 +11949,7 @@ syncCurrentRoomMembers = async function(){
     if(count) count.textContent=`${rows.length} 人`
     if(wrap) wrap.innerHTML=rows.length?rows.map(r=>{
       const initial=escapeHtml(r.name.slice(0,1).toUpperCase()),uid=encodeURIComponent(r.userId||''),nn=encodeURIComponent(r.name),mid=encodeURIComponent(r.memberId||'')
+      const memberAvatar=r.userId?avatarUrl(members.find(m=>m.user===r.userId)?.expand?.user):''
       const online=!!r.userId && onlineUserIds.has(r.userId)
       const presence=r.userId
         ? `<span class="v73-presence ${online?'online':'offline'}"><span class="v73-presence-dot"></span>${online?'在線':'離線'}</span>`
@@ -11947,7 +11957,7 @@ syncCurrentRoomMembers = async function(){
       const kick=(viewerIsOwner && !r.isOwner && r.memberId)
         ? `<button class="member-kick-btn danger-soft" onclick="event.stopPropagation();removeRoomMemberById(decodeURIComponent('${mid}'),decodeURIComponent('${nn}'))">移出房間</button>`
         : ''
-      return `<div class="room-member-row member-stats-open" onclick="openRoomMemberStats(decodeURIComponent('${uid}'),decodeURIComponent('${nn}'))" role="button" tabindex="0"><div class="room-member-main"><div class="room-member-avatar">${initial}</div><div style="min-width:0"><div class="room-member-name">${escapeHtml(r.name)}</div><div class="room-member-role">${presence}<span>查看戰績</span></div></div></div><div style="display:flex;align-items:center;gap:8px">${r.isOwner?'<span class="room-owner-chip">房主</span>':''}${kick}<span class="member-stats-arrow">›</span></div></div>`
+      return `<div class="room-member-row member-stats-open" onclick="openRoomMemberStats(decodeURIComponent('${uid}'),decodeURIComponent('${nn}'))" role="button" tabindex="0"><div class="room-member-main"><div class="room-member-avatar">${memberAvatar?`<img width="38" height="38" style="border-radius:50%" alt="" src="${escapeHtml(memberAvatar)}">`:initial}</div><div style="min-width:0"><div class="room-member-name">${escapeHtml(r.name)}</div><div class="room-member-role">${presence}<span>查看戰績</span></div></div></div><div style="display:flex;align-items:center;gap:8px">${r.isOwner?'<span class="room-owner-chip">房主</span>':''}${kick}<span class="member-stats-arrow">›</span></div></div>`
     }).join(''):'<div class="muted">這個房間目前還沒有玩家。</div>'
     return rows
   }catch(e){
@@ -12843,7 +12853,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V192'
+  const APP_VERSION='V193'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -13612,10 +13622,50 @@ async function deleteMyGoal(id){
 function setMyGoal(){return addMyGoal()}
 
 
+let avatarDialog=null
+function chooseAccountAvatar(){
+  if(!pbAuth?.record?.id)return Promise.resolve()
+  if(avatarDialog)return avatarDialog
+  const userId=pbAuth.record.id, token=pbAuth.token
+  const dialog=document.createElement('dialog')
+  dialog.style.cssText='width:min(96vw,550px);height:min(90dvh,820px);padding:0;border:0;border-radius:20px;background:#f7f6fa;color:#443851'
+  const skip=document.createElement('button')
+  skip.textContent='稍後再選';skip.className='link';skip.style.cssText='display:block;margin:6px 10px 6px auto;min-height:44px'
+  const frame=document.createElement('iframe')
+  frame.title='選擇我的牌桌頭像';frame.style.cssText='width:100%;height:calc(100% - 58px);border:0'
+  const saved=/^look([0-8]{7})/i.exec(pbAuth.record.avatar||'')
+  frame.src='/avatar/index.html?account=1'+(saved?'&look='+saved[1].split('').join('-'):'')
+  dialog.append(skip,frame);document.body.append(dialog)
+  let sending=false
+  avatarDialog=new Promise(resolve=>{
+    function close(){window.removeEventListener('message',receive);dialog.remove();avatarDialog=null;resolve()}
+    async function receive(e){
+      const data=e.data
+      if(e.origin!==location.origin||e.source!==frame.contentWindow||data?.type!=='mahjong-avatar-save'||sending)return
+      const valid=Array.isArray(data.look)&&data.look.length===7&&data.look.every((n,i)=>Number.isInteger(n)&&n>=0&&n<[9,5,6,6,5,3,5][i])
+      if(!valid||!(data.blob instanceof Blob)||data.blob.type!=='image/png'||data.blob.size>1000000)return
+      if(pbAuth?.record?.id!==userId||pbAuth.token!==token){dialog.close();return}
+      sending=true;skip.disabled=true
+      try{
+        const body=new FormData();body.append('avatar',data.blob,'look'+data.look.join('')+'.png')
+        const record=await pbRequest('/api/collections/users/records/'+encodeURIComponent(userId),{method:'PATCH',body})
+        if(record.id!==userId||!record.avatar)throw Error('沒有收到已儲存的頭像')
+        if(pbAuth?.record?.id===userId&&pbAuth.token===token){savePocketBaseAuth({token,record:{...pbAuth.record,...record}});renderAccountHeader()}
+        dialog.close()
+      }catch(e){frame.contentWindow.postMessage({type:'mahjong-avatar-error',message:'儲存失敗，可重試或稍後再選。'+e.message},location.origin)}
+      finally{sending=false;skip.disabled=false}
+    }
+    window.addEventListener('message',receive);dialog.addEventListener('close',close,{once:true})
+    dialog.oncancel=e=>{if(sending)e.preventDefault()};skip.onclick=()=>dialog.close()
+    dialog.showModal()
+  })
+  return avatarDialog
+}
 /* 登入後先抓帳號自己的目標，再畫首頁；舊 localStorage 目標不搬移。 */
 enterAppAfterLogin=async function(){
   syncLocalProfileFromAccount()
   show('home');renderAccountHeader()
+  if(pbAuth?.record?.id&&!pbAuth.record.avatar)await chooseAccountAvatar()
   try{await v120SyncGoalsFromPocketBase({silent:false})}catch(e){}
   await syncRoomsFromPocketBase()
   renderHomeDashboard()
