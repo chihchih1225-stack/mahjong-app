@@ -3204,6 +3204,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
   <button id="projectionExitBtn" class="projection-exit-btn" type="button" onclick="toggleProjectionMode()">結束投屏</button>
   <div id="projectionPhoneHeader" class="projection-phone-only">
     <span id="projectionPhoneRound"></span><span id="projectionPhoneDealer"></span>
+    <button id="projectionPhoneCashflowButton" type="button" aria-haspopup="dialog" aria-controls="projectionPhoneDetails" onclick="openProjectionPhoneDetails('cashflow')">查看提款機</button>
   </div>
 
 
@@ -3291,7 +3292,6 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
     ></div>
     <div class="projection-phone-only projection-phone-foot">
       <div id="projectionPhoneLatest" aria-live="polite">最新一筆：尚未記錄</div>
-      <button type="button" onclick="openProjectionPhoneDetails('cashflow')">提款機</button>
     </div>
 
 
@@ -14560,6 +14560,10 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
   }
   #projectionPhoneRound,#projectionPhoneDealer{background:#453555;border:1px solid #634e76;border-radius:11px;padding:6px 9px}
   #projectionPhoneDealer{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #game #projectionPhoneCashflowButton{
+    margin-left:auto;flex:0 0 112px;min-height:44px;padding:4px 9px;border:1px solid #a8d1c4;border-radius:12px;
+    background:#d9f2e9;color:#274c42;font-size:16px;font-weight:850;white-space:nowrap;touch-action:manipulation;
+  }
   html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionExitBtn{
     top:var(--phone-top)!important;right:var(--phone-right)!important;width:104px!important;min-width:104px!important;
     height:44px!important;min-height:44px!important;font-size:15px!important;border-radius:12px!important;
@@ -14594,7 +14598,7 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
     display:flex;align-items:center;gap:6px;flex:0 0 auto;min-width:0;
   }
   #projectionPhoneLatest{flex:1;min-width:0;color:#573c5f;font-size:14px;line-height:1.22;font-weight:760;overflow-wrap:anywhere}
-  #game .projection-phone-foot>button,#game #projectionPhoneFraud>button{
+  #game #projectionPhoneFraud>button{
     min-height:44px;border:1px solid #dac8ea;border-radius:11px;padding:4px 9px;background:#f0e7fa;color:#4b3465;
     white-space:nowrap;font-size:15px;font-weight:800;touch-action:manipulation;
   }
@@ -14653,9 +14657,9 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
   }
   html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-undo-hand{min-height:44px;font-size:15px}
   html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #recorderSyncStatus:not([hidden]){
-    bottom:auto;top:var(--phone-top);right:calc(var(--phone-right) + 112px);width:auto;max-width:38vw;padding:3px 6px;font-size:13px;
+    bottom:auto;top:var(--phone-top);right:calc(var(--phone-right) + 230px);width:auto;max-width:33vw;padding:3px 6px;font-size:13px;
   }
-  #game:has(#recorderSyncStatus:not([hidden])) #projectionPhoneHeader{right:calc(var(--phone-right) + 112px + 39vw)!important}
+  #game:has(#recorderSyncStatus:not([hidden])) #projectionPhoneDealer{visibility:hidden}
   #game #recorderSyncStatus button:not([hidden]){min-height:36px}
 }
 </style>
