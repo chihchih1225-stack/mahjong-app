@@ -4,12 +4,13 @@
 *{box-sizing:border-box}body{margin:0;background:#f7f6fa;color:#322d42;font:16px/1.45 "DM Sans",system-ui,sans-serif}main{width:min(100%,560px);margin:auto;padding:20px 16px 36px}header{display:flex;align-items:center;gap:10px;font-weight:750;font-size:14px}.tile{background:#fff;color:#23715d;padding:2px 7px;border:1px solid #c2cec8;border-bottom:4px solid #78ae98;border-radius:6px;font-size:20px}h1{font-size:30px;margin:16px 0 12px;letter-spacing:.05em}.studio{background:radial-gradient(ellipse at 50% 45%,#f3fcf1 0%,#dceee3 65%,#cfe4dc);border:1px solid #c7ddcf;border-radius:24px;padding:8px 16px 14px;text-align:center}.portrait{width:min(48vw,190px);vertical-align:middle}.seat{margin:0 auto;display:flex;width:max-content;align-items:center;gap:9px;border-radius:14px;background:white;padding:4px 14px 4px 7px;box-shadow:0 3px 0 #b5ccc1}.seat canvas{width:40px;background:#e5efe8;border-radius:50%}.seat span{font-size:14px;color:#52675b}.options{background:#fff;margin:16px 0;border:1px solid #e4dfeb;border-radius:20px;padding:4px 16px}fieldset{margin:0;border:0;padding:10px 0 13px;min-width:0}fieldset+fieldset{border-top:1px solid #eeeaf2}legend{float:left;width:100%;font-weight:750;margin-bottom:7px}.choices{display:flex;gap:7px;clear:both}button{font:inherit;cursor:pointer;color:inherit}.choices button{background:#faf9fc;border:1px solid #e1dce6;border-radius:11px;flex:1;min-height:44px;font-size:15px}.choices button[aria-pressed=true]{background:#eae3fa;color:#4f396f;border:2px solid #80619f;font-weight:750}.swatch{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:4px;border:1px solid #8a655e;vertical-align:-1px}#save{width:100%;border:0;border-radius:14px;background:#514266;color:white;padding:13px;font-weight:750}button:focus-visible{outline:3px solid #25866d;outline-offset:2px}#msg{font-size:14px;text-align:center;min-height:20px;color:#52675b}
 .studio{background:#f5ecd9;border-color:#ddcbae;padding:15px}.portrait{border-radius:20px;border:3px solid #fff7da;box-shadow:0 3px 0 #c6ae88;margin-bottom:11px}.choices button[aria-pressed=true]{background:#e2eee4;color:#214f40;border-color:#47725b}#save{background:#295c48}
 .studio{background:#f5ead2}.options{padding:12px}.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}.tabs button{border:0;border-radius:8px;background:#f3f0ed;padding:9px 12px;min-height:44px}.tabs button[aria-pressed=true]{background:#295c48;color:white}.picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.picks button{background:#fff9ef;border:1px solid #ddd4c4;border-radius:12px;padding:5px;min-height:44px;font-weight:650}.picks button[aria-pressed=true]{border:2px solid #295c48;background:#e9f1e4}.picks canvas{width:min(100%,66px);display:block;margin:0 auto 3px;border-radius:9px}button[disabled]{opacity:.55}
+.studio{background:#eee9f8;border-color:#ded5ef}.portrait{border-color:#fffbff;box-shadow:0 3px 0 #d2c9de}.picks button{background:#f8f5fb;border-color:#e0d9e8}.picks button[aria-pressed=true]{background:#e1f1ec;border-color:#5a8d82}.tabs button{background:#f4f0f8}.tabs button[aria-pressed=true],#save{background:#655779;color:white}
 </style><main><header><span class="tile">發</span>誰與爭鋒</header><h1>我的牌桌頭像</h1><section class="studio" aria-label="造型預覽"><canvas class="portrait" width="360" height="360" aria-label="大頭像"></canvas><div class="seat"><canvas width="120" height="120" aria-hidden="true"></canvas><b>我</b><span>牌桌預覽</span></div></section><div class="options"></div><button id="save">儲存到這台裝置</button><p id="msg" role="status"></p></main>
 <script>
 const categories=['角色','髮型','表情','服裝','配件','膚色']
 const haircuts=[['側分短髮','齊瀏海','丸子頭','波浪長髮'],['俐落平頭','中分短髮','自然捲','油頭']]
-const labels=[['女生','男生'],null,['微笑','瞇眼笑','眨眼'],['翡翠襯衫','芋紫帽T','棒球外套','海軍條紋','盤扣上衣','丹寧吊帶'],['無','圓眼鏡','發財帽','太陽眼鏡','金耳環'],['白皙','小麥','古銅']]
-const limits=[2,4,3,6,5,3],key='mahjong-sticker-look-v2'
+const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚'],null,['微笑','瞇眼笑','眨眼'],['翡翠襯衫','芋紫帽T','棒球外套','海軍條紋','盤扣上衣','丹寧吊帶'],['無','圓眼鏡','發財帽','太陽眼鏡','金耳環'],['白皙','小麥','古銅']]
+const limits=[9,4,3,6,5,3],key='mahjong-sticker-look-v2'
 let look=[0,0,2,0,0,0],active=0
 try{
  const saved=JSON.parse(localStorage.getItem(key))
@@ -22,40 +23,66 @@ try{
 const sheets=[],faces=new Map(),statusLine=document.querySelector('#msg')
 const save=document.querySelector('#save')
 save.disabled=true
-function faceTile(role,hair,expression,skin){
+function portraitLayers(role,hair,expression,skin){
  const id=[role,hair,expression,skin].join('-')
  if(faces.has(id))return faces.get(id)
  const tile=document.createElement('canvas');tile.width=tile.height=256
- const c=tile.getContext('2d'),sheet=sheets[role],w=sheet.width/3,h=sheet.height/4
- c.drawImage(sheet,expression*w,hair*h,w,h,0,0,256,256)
- if(skin){
-   const pixels=c.getImageData(0,0,256,256),d=pixels.data
-   for(let i=0;i<d.length;i+=4){
-     const [r,g,b]=[d[i],d[i+1],d[i+2]]
-     if(!r||!d[i+3])continue
-     const weight=Math.max(0,Math.min(1,(g/r-.42)*9,(.9-g/r)*15,(g-b-10)/30,(r-95)/60))
-     const amount=weight*(skin===1?.18:.36)
+ const animal=role>=2
+ const sheet=sheets[animal?(role<5?2:3):role],row=animal?(role<5?role-2:role-5):hair
+ const c=tile.getContext('2d'),w=sheet.width/3,h=sheet.height/(role>=2&&role<=4?3:4)
+ c.drawImage(sheet,expression*w,row*h,w,h,0,0,256,256)
+ const mask=document.createElement('canvas');mask.width=mask.height=256
+ const mc=mask.getContext('2d'),pixels=c.getImageData(0,0,256,256),d=pixels.data
+ const matte=mc.createImageData(256,256)
+ let top=255
+ for(let i=0;i<d.length;i+=4){
+   const r=d[i],g=d[i+1],b=d[i+2],y=Math.floor(i/1024)
+   if(y>145&&g-r>20&&b-r>12&&g>b-10){
+     const m=matte.data,light=.22*r+.56*g+.22*b
+     m[i]=m[i+1]=m[i+2]=light;m[i+3]=Math.min(255,(g-r-16)*12)
+     if(m[i+3]>160)top=Math.min(top,y)
+   }else if(!animal&&skin&&r>g&&g>b){
+     const weight=Math.max(0,Math.min(1,(g/r-.50)*8,(g-b-5)/19,(r-115)/40))
+     const amount=weight*(skin===1?.15:.30)
      d[i]=r*(1-amount*.7);d[i+1]=g*(1-amount);d[i+2]=b*(1-amount)
    }
-   c.putImageData(pixels,0,0)
  }
- faces.set(id,tile);return tile
+ c.putImageData(pixels,0,0);mc.putImageData(matte,0,0)
+ const layers={tile,mask,top:top/2.56}
+ faces.set(id,layers);return layers
+}
+const garment=document.createElement('canvas');garment.width=garment.height=256
+function drawOutfit(c,mask,top,outfit){
+ const g=garment.getContext('2d')
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,256,256)
+ g.drawImage(mask,0,0)
+ g.globalCompositeOperation='source-atop'
+ g.setTransform(2.56,0,0,2.56,0,0)
+ g.fillStyle=['#92ccae','#c2a9df','#9aaccd','#fff1da','#79b9ad','#f2cc94'][outfit];g.globalAlpha=.87
+ g.fillRect(0,0,100,100);g.globalAlpha=1
+ g.strokeStyle='#797383';g.lineWidth=.85
+ function shape(path,color){const p=new Path2D(path);g.fillStyle=color;g.fill(p);g.stroke(p)}
+ g.save();g.translate(0,top)
+ if(outfit===0){shape('M30 0 L50 10 L39 16Z M70 0 L50 10 L61 16Z','#c3e6c7');g.fillRect(49.5,14,1,25)}
+ if(outfit===1){shape('M25 0 Q32 15 49 11 Q36 20 25 7Z M75 0 Q67 15 51 11 Q64 20 75 7Z','#ddc9ee');g.fillStyle='#faf4fc';g.fillRect(42,11,1.4,11);g.fillRect(57,11,1.4,11)}
+ if(outfit===2){shape('M0 0 L23 0 L14 38 L0 38Z M100 0 L77 0 L86 38 L100 38Z','#fff0d9');g.fillStyle='#f3eddb';g.fillRect(49,0,2,40)}
+ if(outfit===3){g.fillStyle='#87a9b4';for(let i=11;i<45;i+=6)g.fillRect(0,i,100,2)}
+ if(outfit===4){g.strokeStyle='#f8e7b7';for(let i=11;i<32;i+=7)g.stroke(new Path2D('M44 '+i+' q3 -3 6 0 q3 3 6 0'))}
+ if(outfit===5){shape('M27 0 L31 0 L37 14 L63 14 L69 0 L73 0 L70 38 L30 38Z','#859fc0');shape('M43 20 H57 V27 Q49 32 43 27Z','#9eb6d2')}
+ g.restore();g.globalCompositeOperation='source-over'
+ c.drawImage(garment,0,0,100,100)
 }
 function paint(canvas,state){
  const [role,hair,expression,outfit,accessory,skin]=state
  const c=canvas.getContext('2d');c.setTransform(canvas.width/100,0,0,canvas.height/100,0,0)
- c.fillStyle='#e85d49';c.fillRect(0,0,100,100)
- const shirt=sheets[2],sw=shirt.width/3,sh=shirt.height/2
- c.drawImage(shirt,(outfit%3)*sw,Math.floor(outfit/3)*sh,sw,sh,-4,53,108,92)
- c.fillStyle=['#efb98c','#d79e73','#b17c58'][skin]
- c.beginPath();c.moveTo(43,61);c.lineTo(57,61);c.lineTo(57,70);c.quadraticCurveTo(50,78,43,70);c.closePath();c.fill()
- c.drawImage(faceTile(role,hair,expression,skin),14,-1,72,72)
- const y=role===1?34:([38,38,40,38][hair])
+ const {tile,mask,top}=portraitLayers(role,role<2?hair:0,expression,role<2?skin:0)
+ c.drawImage(tile,0,0,100,100);drawOutfit(c,mask,top,outfit)
+ const y=role===0?[49,49,52,49][hair]:role===1?47:[37,41,47,47,48,50,50][role-2]
  c.lineWidth=1.7;c.strokeStyle='#263a30'
  function ellipse(x,y,rx,ry,fill){c.beginPath();c.ellipse(x,y,rx,ry,0,0,2*Math.PI);c.fillStyle=fill;c.fill();c.stroke()}
  if(accessory===1||accessory===3){
-   for(const x of [40,60])ellipse(x,y,8,accessory===1?7:5.5,accessory===1?'#cfac6c28':'#243934')
-   c.stroke(new Path2D('M48 '+y+' q2 -2 4 0 M32 '+y+' l-6 -1 M68 '+y+' l6 -1'))
+   for(const x of [35,65])ellipse(x,y,10,accessory===1?7:5.5,accessory===1?'#cfac6c28':'#243934')
+   c.stroke(new Path2D('M45 '+y+' q5 -3 10 0 M25 '+y+' l-5 -2 M75 '+y+' l5 -2'))
  }else if(accessory===2){
    c.save();c.translate(49,9);c.rotate(-.10)
    const cap=new Path2D('M-19 5 Q-17 -10 0 -8 Q14 -8 18 5 L16 8 L-20 8Z')
@@ -69,7 +96,7 @@ const tabs=document.createElement('div'),picks=document.createElement('div');tab
 document.querySelector('.options').append(tabs,picks)
 function render(){
  document.querySelectorAll('.studio canvas').forEach(el=>paint(el,look))
- tabs.querySelectorAll('button').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===active)))
+ tabs.querySelectorAll('button').forEach((el,i)=>{el.hidden=look[0]>=2&&[1,5].includes(i);el.setAttribute('aria-pressed',String(i===active))})
  picks.replaceChildren()
  ;(active===1?haircuts[look[0]]:labels[active]).forEach((name,i)=>{
    const button=document.createElement('button'),thumb=document.createElement('canvas'),option=[...look]
@@ -79,7 +106,7 @@ function render(){
  })
 }
 async function init(){
- const images=await Promise.all(['female.webp','male.webp','clothes.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
+ const images=await Promise.all(['girl-pastel.webp','boy-pastel.webp','farm-pastel.webp','pets-pastel.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
  sheets.push(...images)
  categories.forEach((name,i)=>{const button=document.createElement('button');button.textContent=name;button.onclick=()=>{active=i;render()};tabs.append(button)})
  render();save.disabled=false
