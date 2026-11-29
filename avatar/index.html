@@ -47,9 +47,12 @@ function portraitLayers(role,hair,expression,skin,hairColor){
  const edge=new Uint16Array(256).fill(256)
  for(let i=0;i<d.length;i+=4){
    const r=d[i],g=d[i+1],b=d[i+2],y=Math.floor(i/1024)
-   if(y>145&&g-r>20&&b-r>12&&g>b-10){
+   if(y>145&&g>r+2&&b>r+4){
+     // The source top is teal, including the blended pixels on its silhouette.
+     // Neutralize the source hue before the new fabric is composited over it.
+     d[i+1]=Math.min(g,r+2)
      const m=matte.data,light=.22*r+.56*g+.22*b
-     m[i]=m[i+1]=m[i+2]=light;m[i+3]=Math.min(255,(g-r-16)*12)
+     m[i]=m[i+1]=m[i+2]=light;m[i+3]=Math.min(255,(g-r-2)*11)
      if(m[i+3]>160){
        const x=(i/4)%256
        edge[x]=Math.min(edge[x],y);left=Math.min(left,x);right=Math.max(right,x)
@@ -135,6 +138,22 @@ function drawOutfit(c,mask,shoulder,center,width,role,outfit){
  c.drawImage(garment,0,0,100,100)
 }
 const accessoryBounds=[[13, 87, 230, 95], [267, 53, 233, 150], [522, 89, 236, 95], [85, 294, 87, 185], [264, 333, 239, 100], [538, 279, 200, 205], [13, 576, 230, 144], [315, 557, 137, 171]]
+let spiralFrames
+function prepareSpiralFrames(){
+ const bounds=accessoryBounds[4],canvas=document.createElement('canvas')
+ canvas.width=bounds[2];canvas.height=bounds[3]
+ const ctx=canvas.getContext('2d')
+ ctx.drawImage(sheets[6],...bounds,0,0,canvas.width,canvas.height)
+ // Let the wearer's expression show through the tinted centers.
+ ctx.globalCompositeOperation='destination-out'
+ for(const x of [64,175]){
+   ctx.save();ctx.translate(x,50);ctx.scale(34,39)
+   const fade=ctx.createRadialGradient(0,0,.79,0,0,1.02)
+   fade.addColorStop(0,'#000d');fade.addColorStop(1,'#0000')
+   ctx.fillStyle=fade;ctx.fillRect(-1.1,-1.1,2.2,2.2);ctx.restore()
+ }
+ return canvas
+}
 function paint(canvas,state){
  const [role,hair,expression,outfit,accessory,skin,hairColor]=state
  const c=canvas.getContext('2d');c.setTransform(canvas.width/100,0,0,canvas.height/100,0,0)
@@ -155,7 +174,11 @@ function paint(canvas,state){
    const height=Math.min(maxHeight,width*trim[3]/trim[2])
    c.drawImage(sheets[6],...trim,x-width/2,y-height/2,width,height)
  }
- if([1,3,5].includes(accessory))wear(center,y,gap*4.1,23)
+ if(accessory===1||accessory===3)wear(center,y,gap*4.1,23)
+ if(accessory===5){
+   const lensWidth=gap*3.8,lensHeight=lensWidth*spiralFrames.height/spiralFrames.width
+   c.drawImage(spiralFrames,center-lensWidth/2,y-lensHeight/2,lensWidth,lensHeight)
+ }
  if(accessory===2)wear(center-2,Math.max(12,y-26),role<2?59:66,26)
  if(accessory===4){
    for(const side of [-1,1])wear(center+side*(gap*1.85),y+12,5.2,9)
@@ -174,7 +197,7 @@ function render(){
  const options=active===1?haircuts[look[0]]:active===3&&look[0]===1?menswear:labels[active]
  options.forEach((name,i)=>{
    const button=document.createElement('button'),thumb=document.createElement('canvas'),option=[...look]
-   option[active]=i;if(option[0]===1&&option[1]>=6)option[1]=0;thumb.width=thumb.height=96;thumb.setAttribute('aria-hidden','true');
+   option[active]=i;if(active===0)option[4]=0;if(option[0]===1&&option[1]>=6)option[1]=0;thumb.width=thumb.height=96;thumb.setAttribute('aria-hidden','true');
    if(active===3){thumb.width=144;thumb.height=72;thumb.style.width='100%';thumb.getContext('2d').drawImage(...fabricTile(look[0],i),0,0,144,72)}
    else paint(thumb,option)
    button.append(thumb,name);button.setAttribute('aria-pressed',String(look[active]===i))
@@ -184,6 +207,7 @@ function render(){
 async function init(){
  const images=await Promise.all(['studio-girl.webp','studio-boy.webp','studio-farm.webp','studio-pets.webp','studio-extra.webp','wardrobe-casual.webp','wardrobe-jewels.webp','wardrobe-men.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
  sheets.push(...images)
+ spiralFrames=prepareSpiralFrames()
  categories.forEach((name,i)=>{const button=document.createElement('button');button.textContent=name;button.onclick=()=>{active=i;render()};tabs.append(button)})
  render();save.disabled=false
 }
