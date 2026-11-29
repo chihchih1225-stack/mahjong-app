@@ -2,11 +2,33 @@ require('../../tests/v187-2-room-net.cjs')
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 const src=fs.readFileSync('index.html','utf8');
 const fn=n=>{const m=new RegExp('(?:async )?function '+n+'\\(').exec(src);assert.ok(m,n);const j=src.indexOf('\n}',m.index);return src.slice(m.index,j+2)};
-const names=['v187ShuffleSeats','gamePlayerColors','emptyCashflow','handCashflowTransfers','buildCashflowMatrix','v187CashflowRows','cashflowParticipantNames','mergeLiveCashflowSnapshot','cashflowTableHtml','renderCashflowMatrix','buildTrendSeries','renderMoneyPie','v187TickerEvents','getTablePosition','v32ViewerStatsHtml','v187HandBalanceSnapshot','v187DisplayHandBalances','v187LiveCurrentBalances','v186RenderLiveHands','v186LoadPreviousSeries','v187FindNextLiveSession','v32LoadLiveSession','buildSeatMap','flushRecorderSync','commitHandToCashflowLedger','rollbackHandFromCashflowLedger'];
+const names=['v187ShuffleSeats','gamePlayerColors','emptyCashflow','handCashflowTransfers','buildCashflowMatrix','v187CashflowRows','cashflowParticipantNames','mergeLiveCashflowSnapshot','cashflowTableHtml','renderCashflowMatrix','buildTrendSeries','renderMoneyPie','v187TickerEvents','getTablePosition','v32ViewerStatsHtml','v187HandBalanceSnapshot','v187DisplayHandBalances','v187LiveCurrentBalances','v186RenderLiveHands','v186LoadPreviousSeries','v187FindNextLiveSession','v32LoadLiveSession','buildSeatMap','flushRecorderSync','commitHandToCashflowLedger','rollbackHandFromCashflowLedger','sessionNets','kingReignDuration','roomKingHistoryHtml'];
 const context={assert,console,canonicalPlayerName:s=>s||'',canonicalRoomPlayerName:p=>p?.display_name||'',escapeHtml:s=>String(s),money:n=>(n<0?'-$':'+$')+Math.abs(n),pbFilterValue:s=>s,v32SessionIsFresh:()=>true,fixtureDate:'2026-11-26 12:00:00.000Z'};
 vm.createContext(context);
 const run=s=>vm.runInContext(s,context);
 run(names.map(fn).join('\n'));
+run(String.raw`
+{
+  const start='2026-11-28T23:50:00+08:00';
+  const elapsed=ms=>new Date(Date.parse(start)+ms);
+  for(const [ms,expected] of [[0,'不到 1 分鐘'],[59_999,'不到 1 分鐘'],[60_000,'1 分鐘'],[2_700_000,'45 分鐘'],[3_600_000,'1 小時 0 分鐘'],[8_100_000,'2 小時 15 分鐘'],[86_399_999,'23 小時 59 分鐘'],[86_400_000,'1 天'],[90_000_000,'1 天'],[172_800_000,'2 天']]){
+    assert.equal(kingReignDuration(start,elapsed(ms)),expected);
+  }
+  assert.equal(kingReignDuration('invalid',elapsed(0)),'—');
+  assert.equal(kingReignDuration(start,elapsed(-60_000)),'不到 1 分鐘');
+  const first={createdAt:start,nets:{甲:100,乙:-100}};
+  const second={createdAt:'2026-11-29T00:35:00+08:00',nets:{甲:-300,乙:300}};
+  const tie={createdAt:'2026-11-29T01:00:00+08:00',nets:{甲:200,乙:-200}};
+  const now=new Date('2026-11-29T03:05:00+08:00');
+  const timeline=roomKingHistoryHtml([second,tie,first],now);
+  assert.match(timeline,/歷經 2 任｜現任 乙｜已在位 2 小時 30 分鐘/);
+  assert.match(timeline,/king-timeline-days">已在位 2 小時 30 分鐘</);
+  assert.match(timeline,/king-timeline-days">45 分鐘</);
+  assert.doesNotMatch(timeline,/第1天/);
+  assert.match(roomKingHistoryHtml([first],elapsed(86_400_000)),/已在位 1 天/);
+  console.log('PASS reign duration before 24 hours, exact boundary, midnight, current and past leaders');
+}
+`);
 run(String.raw`
 const p0=['A','B','C','D'];
 const ex=new Set();

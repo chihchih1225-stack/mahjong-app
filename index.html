@@ -9946,7 +9946,17 @@ function roomTrendChartHtml(sessions){
 }
 
 
-function roomKingHistoryHtml(sessions){
+function kingReignDuration(startAt,endAt){
+  const elapsed=new Date(endAt)-new Date(startAt)
+  if(!startAt||!endAt||!Number.isFinite(elapsed)) return '—'
+  const minutes=Math.max(0,Math.floor(elapsed/60000))
+  if(minutes>=1440) return `${Math.floor(minutes/1440)} 天`
+  if(minutes===0) return '不到 1 分鐘'
+  if(minutes<60) return `${minutes} 分鐘`
+  return `${Math.floor(minutes/60)} 小時 ${minutes%60} 分鐘`
+}
+
+function roomKingHistoryHtml(sessions,now=new Date()){
   if(!sessions||!sessions.length) return '<div class="muted">完成牌局後，這裡會開始記錄王座更替。</div>'
   const ordered=[...sessions].sort((a,b)=>a.createdAt.localeCompare(b.createdAt))
   const totals={}, reigns=[]
@@ -9965,24 +9975,22 @@ function roomKingHistoryHtml(sessions){
     }
   })
   if(!reigns.length) return '<div class="muted">完成牌局後，這裡會開始記錄王座更替。</div>'
-  const now=new Date()
   const fmt=d=>{const x=new Date(d);return `${x.getMonth()+1}/${x.getDate()}`}
-  const days=(a,b)=>Math.max(1,Math.ceil((new Date(b||now)-new Date(a))/86400000))
-  const currentDays=days(reigns[reigns.length-1].startAt,null)
+  const currentDuration=kingReignDuration(reigns[reigns.length-1].startAt,now)
   const displayReigns=[...reigns].reverse()
   const items=displayReigns.map((r,i)=>{
     const isCurrent=i===0
-    const d=days(r.startAt,r.endAt)
+    const duration=isCurrent?currentDuration:kingReignDuration(r.startAt,r.endAt)
     const extra=i>=3?' v144-king-extra':''
     return `<div class="king-timeline-item${isCurrent?' current':''}${extra}">
       <div class="king-timeline-rail"><span class="king-timeline-node"></span></div>
-      <div class="king-timeline-content"><span class="king-timeline-name">${escapeHtml(r.name)}</span>${isCurrent?'<span class="king-timeline-crown">👑</span>':''}<span class="king-timeline-date">${fmt(r.startAt)}</span><span class="king-timeline-amount" style="display:block;font-size:13px;color:#966027;font-weight:800">登基累積 ${money(r.amount)}</span><span class="king-timeline-days">${isCurrent?'現任第'+d+'天':d+'天'}</span></div>
+      <div class="king-timeline-content"><span class="king-timeline-name">${escapeHtml(r.name)}</span>${isCurrent?'<span class="king-timeline-crown">👑</span>':''}<span class="king-timeline-date">${fmt(r.startAt)}</span><span class="king-timeline-amount" style="display:block;font-size:13px;color:#966027;font-weight:800">登基累積 ${money(r.amount)}</span><span class="king-timeline-days">${isCurrent?'已在位 '+duration:duration}</span></div>
     </div>`
   }).join('')
   const toggle=displayReigns.length>3
     ? `<button type="button" class="v144-king-toggle" onclick="const w=this.closest('.v144-king');const on=w.classList.toggle('expanded');this.textContent=on?'收起較早紀錄':'展開全部（還有 ${displayReigns.length-3} 筆）'">展開全部（還有 ${displayReigns.length-3} 筆）</button>`
     : ''
-  return `<div class="king-timeline-wrap v144-king"><div class="king-timeline-summary">王座歷經 ${reigns.length} 任｜現任 ${escapeHtml(currentKing||'—')}｜第${currentDays}天</div><div class="king-timeline">${items}</div>${toggle}</div>`
+  return `<div class="king-timeline-wrap v144-king"><div class="king-timeline-summary">王座歷經 ${reigns.length} 任｜現任 ${escapeHtml(currentKing||'—')}｜已在位 ${currentDuration}</div><div class="king-timeline">${items}</div>${toggle}</div>`
 }
 
 
