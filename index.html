@@ -6784,12 +6784,34 @@ function v187TickerEvents(last){
   if(before&&after&&before!==after)events.push(`👑 ${after} 反超登頂，第一名換人坐了`)
   return events
 }
+let tickerHonorHistory=[],tickerHonorLines=[],tickerHonorScope='',tickerHonorTurn=true
+function nextTickerHonor(){
+  if(!currentRoomId)return ''
+  const history=roomSessions(currentRoomId)
+  const scope=JSON.stringify([currentRoomId,...P])
+  if(scope!==tickerHonorScope||history.length!==tickerHonorHistory.length||history.some((ss,i)=>ss!==tickerHonorHistory[i])){
+    const seated=new Set(P.map(canonicalPlayerName))
+    tickerHonorLines=v187ShuffleSeats(roomHonors(aggregateSessions(history),history).flatMap(({icon,title,ws})=>{
+      const names=ws.map(x=>x.name).filter(n=>seated.has(n))
+      return names.length?[`${icon} 房間名人堂・${names.join('、')}${ws.length>1?' 並列':' 榮登'}「${title}」`]:[]
+    }))
+    tickerHonorScope=scope
+    tickerHonorHistory=history
+    tickerHonorTurn=true
+  }
+  if(!tickerHonorLines.length)return ''
+  tickerHonorTurn=!tickerHonorTurn
+  if(tickerHonorTurn)return ''
+  const line=tickerHonorLines.shift()
+  tickerHonorLines.push(line)
+  return line
+}
 function v187PlayTicker(el,restart=false){
   if(!v187TickerDeck.length){
     v187TickerDeck=v187ShuffleSeats(v187TickerIdle)
     if(v187TickerDeck[0]===v187TickerLast)v187TickerDeck.push(v187TickerDeck.shift())
   }
-  const next=v187TickerPriority.shift()||v187TickerDeck.shift()
+  const next=v187TickerPriority.shift()||nextTickerHonor()||v187TickerDeck.shift()
   el.textContent=next
   v187TickerLast=next
   const width=el.parentElement?.clientWidth||0
@@ -6812,7 +6834,7 @@ function v56RenderTicker(){
       if(!document.hidden&&wrap?.getClientRects().length&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)v187PlayTicker(el)
     },8000)
   }
-  const scope=(liveViewerMode?v32ViewingSessionId:gameStartedAt)||''
+  const scope=JSON.stringify([currentRoomId,liveViewerMode?v32ViewingSessionId:gameStartedAt,...P])
   const scopeChanged=scope!==v187TickerScope
   const last=hands?.at(-1)
   const key=last?JSON.stringify([hands.length,last.id||last.syncId,last.result,last.winner,last.discarder,last.tai,last.changes]):''
@@ -10225,12 +10247,12 @@ function v152RenderRanking(){
   if(level){
     const xp=v117AllTimeXpMap()
     const names=[...new Set(roomSessions(currentRoomId).flatMap(ss=>(ss.players||Object.keys(sessionNets(ss))).map(canonicalPlayerName).filter(Boolean)))]
-    rows=names.map(name=>({name,...(xp[name]||v117LevelInfo(0))})).sort((a,b)=>b.level-a.level||(b.xp||0)-(a.xp||0)||a.name.localeCompare(b.name,'zh-Hant'))
+    rows=names.map(name=>({name,...(xp[name]||v117LevelInfo(0))})).sort((a,b)=>b.level-a.level||b.sessions-a.sessions||a.name.localeCompare(b.name,'zh-Hant'))
   }
   const expanded=(v149RankingExpanded===true)
   const visible=expanded?rows:rows.slice(0,4)
   const moneyBody=visible.length?visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${x.sessions} 將・勝率 ${((Number(x.sessionWins||0)/Math.max(1,Number(x.sessions||0)))*100).toFixed(1)}%・平均 ${money(Math.round(Number(x.net||0)/Math.max(1,Number(x.sessions||0))))}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join(''):'這個期間還沒有牌局紀錄。'
-  const body=level?(visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">生涯 ${Number(x.xp||0).toLocaleString()} XP</div></div><div class="v117-rank-level">Lv.${x.level}</div></div>`).join('')||'這個房間還沒有牌局紀錄。'):moneyBody
+  const body=level?(visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${x.title}・累積 ${x.sessions} 將</div></div><div class="v117-rank-level">Lv.${x.level}</div></div>`).join('')||'這個房間還沒有牌局紀錄。'):moneyBody
   box.innerHTML=`<div class="v117-ranking-switch"><button type="button" class="${level?'':'active'}" onclick="v117SetRankingMode('money')">輸贏排行</button><button type="button" class="${level?'active':''}" onclick="v117SetRankingMode('level')">等級排行</button></div>${body}`
   const extra=Math.max(0,rows.length-4)
   btn.hidden=extra===0
@@ -10669,8 +10691,8 @@ function v48RefreshNemesis(){
     ${lucky.length?lucky.map((x,i)=>rowHtml(x,i,'🍀')).join(''):empty('這個期間沒有符合條件的福星。')}
     ${neutral.length?`<div class="nemesis-neutral">⚖️ 剛好打平：${neutral.map(x=>`${escapeHtml(x.other)}（共同 ${x.count} 場）`).join('・')}</div>`:''}`
 }
-function badgeHtml(rows,sessions){
-  if(!rows.length) return '<div class="muted">累積幾場後，這裡會開始產生房間徽章。</div>'
+function roomHonors(rows,sessions){
+  if(!rows.length)return []
   // V145：比例型徽章採房間有效將數 10% 門檻，避免只打一將就以 100% / 0% 取得徽章。
   const roomSessionCount=(sessions||[]).filter(ss=>Object.keys(sessionNets(ss)||{}).length>0).length
   const minEligibleSessions=Math.max(1,Math.ceil(roomSessionCount*0.10))
@@ -10704,24 +10726,30 @@ function badgeHtml(rows,sessions){
     ['🌌','五暗刻傳說','fiveConcealed',false,'五暗刻次數最多',true,rows],
     ['🌑','四暗刻達人','fourConcealed',false,'四暗刻次數最多',true,rows]
   ]
-  const cards=specs.map(([icon,title,key,low,desc,requirePositive,eligible])=>{
+  return specs.map(([icon,title,key,low,desc,requirePositive,eligible])=>{
     if(icon==='__SHIELD__'){
       const shieldPool=(eligible||[]).filter(r=>r.handAppearances>0 && Number.isFinite(Number(r.discardRate)))
       const hasAnyDiscard=shieldPool.some(r=>(Number(r.discards)||0)>0)
       const minRate=(shieldPool.length&&hasAnyDiscard)?Math.min(...shieldPool.map(r=>Number(r.discardRate))):null
       const ws=minRate===null?[]:shieldPool.filter(r=>Math.abs(Number(r.discardRate)-minRate)<1e-12)
-      return `<div class="badge-card"><div class="badge-icon">🛡️</div><div class="badge-title">金鐘罩</div><div class="badge-winner">${ws.length?ws.map(x=>x.name).join('・'):'尚未產生'}</div><div class="badge-desc">${minRate===null?`需至少 ${minEligibleSessions} 將且有逐把紀錄`:(minRate*100).toFixed(1)+'%・'+desc}</div></div>`
+      return {icon:'🛡️',title,ws,desc:minRate===null?`需至少 ${minEligibleSessions} 將且有逐把紀錄`:(minRate*100).toFixed(1)+'%・'+desc}
+
     }
     let ws=winners(key,low,eligible,requirePositive)
     // V145：一勝/一敗不是「連勝/連敗」，至少 2 連才成立。
     if(key==='maxStreak') ws=ws.filter(x=>(Number(x.maxStreak)||0)>=2)
     if(key==='maxLossStreak') ws=ws.filter(x=>(Number(x.maxLossStreak)||0)>=2)
-    if(!ws.length) return `<div class="badge-card"><div class="badge-icon">${icon}</div><div class="badge-title">${title}</div><div class="badge-winner">尚未產生</div><div class="badge-desc">${desc}</div></div>`
-    const names=ws.map(x=>x.name).join('・'), v=Number(ws[0]?.[key])||0
+    if(!ws.length)return {icon,title,ws,desc}
+    const v=Number(ws[0][key])||0
     const value=(key==='net'||key==='maxWin'||key==='avgNet')?money(v):key==='maxLoss'?`$${v.toLocaleString()}`:key==='winRate'?`${(v*100).toFixed(1)}%`:`${v} 次`
-    return `<div class="badge-card"><div class="badge-icon">${icon}</div><div class="badge-title">${title}</div><div class="badge-winner">${names}</div><div class="badge-desc">${value}・${desc}</div></div>`
+    return {icon,title,ws,desc:value+'・'+desc}
   })
-  return cards.join('')
+}
+function badgeHtml(rows,sessions){
+  if(!rows.length)return '<div class="muted">累積幾場後，這裡會開始產生房間徽章。</div>'
+  return roomHonors(rows,sessions).map(({icon,title,ws,desc})=>
+    `<div class="badge-card"><div class="badge-icon">${icon}</div><div class="badge-title">${title}</div><div class="badge-winner">${ws.map(x=>escapeHtml(x.name)).join('・')||'尚未產生'}</div><div class="badge-desc">${desc}</div></div>`
+  ).join('')
 }
 
 
@@ -12815,7 +12843,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V191'
+  const APP_VERSION='V192'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -13261,96 +13289,38 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    原則：完全由既有 completed game_sessions + game_hands 回算，不新增/修改 PB 欄位，
    因此不碰計分、身分 ID、歷史資料、直播與提款機。
 */
-const V117_XP_PER_LEVEL=500
-const V117_MAX_LEVEL=100
 let v117RankingMode='money'
-
-
-function v117TitleForLevel(lv){
-  if(lv>=100)return '誰與爭鋒'
-  if(lv>=81)return '傳說雀士'
-  if(lv>=71)return '雀神'
-  if(lv>=61)return '雀聖'
-  if(lv>=51)return '麻將宗師'
-  if(lv>=41)return '雀壇高手'
-  if(lv>=31)return '胡牌達人'
-  if(lv>=21)return '聽牌高手'
-  if(lv>=11)return '雀壇好手'
-  if(lv>=6)return '雀桌新秀'
-  return '麻將初心者'
-}
-function v117LevelFromXp(xp){return Math.max(1,Math.min(V117_MAX_LEVEL,Math.floor(Math.max(0,Number(xp)||0)/V117_XP_PER_LEVEL)+1))}
-function v117LevelInfo(xp){
-  xp=Math.max(0,Math.round(Number(xp)||0));const level=v117LevelFromXp(xp),title=v117TitleForLevel(level)
-  if(level>=V117_MAX_LEVEL)return {xp,level,title,current:V117_XP_PER_LEVEL,need:V117_XP_PER_LEVEL,pct:100,toNext:0}
-  const current=xp%V117_XP_PER_LEVEL,need=V117_XP_PER_LEVEL
-  return {xp,level,title,current,need,pct:Math.max(0,Math.min(100,current/need*100)),toNext:need-current}
-}
-function v117PatternBonus(patterns=[]){
-  const pts={'碰碰胡':15,'混一色':30,'小三元':30,'四暗刻':50,'清一色':80,'大三元':80,'MIGI':80,'五暗刻':80}
-  return (Array.isArray(patterns)?patterns:[]).reduce((sum,p)=>sum+(pts[p]||0),0)
-}
-function v117SessionWinnerNames(ss){
-  const nets=sessionNets(ss),entries=Object.entries(nets).filter(([,v])=>Number.isFinite(Number(v)))
-  if(!entries.length)return []
-  const max=Math.max(...entries.map(([,v])=>Number(v)))
-  // V183：全員打平（最高淨額 0）不能算第一名，亦不能延續連勝。
-  if(max<=0)return []
-  return entries.filter(([,v])=>Number(v)===max).map(([n])=>canonicalPlayerName(n)).filter(Boolean)
-}
-function v117DateKey(ss){
-  const d=new Date(ss.startedAt||ss.createdAt||0);if(isNaN(d))return ''
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+const growthTitles=['初次入座','牌桌新秀','熟面孔','牌桌老班底','牌桌熟手','牌桌達人']
+function v117LevelInfo(sessions){
+  const thresholds=[0,1,3,6,10,15]
+  const index=sessions>=15?5+Math.floor((sessions-15)/5):thresholds.findIndex(n=>n>sessions)-1
+  const start=thresholds[index]??15+(index-5)*5
+  const next=thresholds[index+1]??start+5
+  return {sessions,level:index+1,title:growthTitles[Math.min(index,5)],toNext:next-sessions,pct:(sessions-start)*100/(next-start)}
 }
 function v117BuildXpMap(sessions){
-  const out={},streak={},days={}
-  const touch=n=>out[n]||(out[n]={name:n,xp:0,baseXp:0,multiplierBonus:0,taskXp:0,sessions:0,firsts:0,wins:0,selfdraws:0,patterns:0,maxFirstStreak:0})
-  const ordered=[...(sessions||[])].sort((a,b)=>new Date(a.startedAt||a.createdAt||0)-new Date(b.startedAt||b.createdAt||0)||String(a.id||'').localeCompare(String(b.id||'')))
-  ordered.forEach(ss=>{
-    // V183：空白逐把牌局（沒有任何一把）不發 XP，也不增加每日任務進度。
-    // 最終結算模式沒有逐把紀錄：只有確實填入非零輸贏時，才保留既有參與 XP。
-    const recordedHands=Array.isArray(ss.hands)?ss.hands:[]
-    const hasFinalResult=ss.mode==='final'&&Object.values(sessionNets(ss)).some(v=>Number(v)!==0)
-    if(recordedHands.length===0&&!hasFinalResult)return
-    const participants=[...new Set((ss.players?.length?ss.players:Object.keys(sessionNets(ss))).map(canonicalPlayerName).filter(Boolean))]
-    const firsts=new Set(v117SessionWinnerNames(ss));const date=v117DateKey(ss)
-    const handStats={}
-    participants.forEach(n=>handStats[n]={wins:0,selfdraws:0,pattern:false,patternBonus:0})
-    ;recordedHands.forEach(h=>{
-      const w=canonicalPlayerName(h.winner||'');if(!w||!handStats[w]||!(h.result==='胡牌'||h.result==='自摸'))return
-      if(h.result==='自摸')handStats[w].selfdraws++;else handStats[w].wins++
-      const pb=v117PatternBonus(h.patterns||[]);if(pb){handStats[w].pattern=true;handStats[w].patternBonus+=pb}
-    })
-    participants.forEach(n=>{
-      const x=touch(n),hs=handStats[n]||{wins:0,selfdraws:0,pattern:false,patternBonus:0};x.sessions++
-      const isFirst=firsts.has(n);if(isFirst){streak[n]=(streak[n]||0)+1;x.firsts++;x.maxFirstStreak=Math.max(x.maxFirstStreak,streak[n])}else streak[n]=0
-      x.wins+=hs.wins;x.selfdraws+=hs.selfdraws;if(hs.pattern)x.patterns++
-      const base=50+hs.wins*10+hs.selfdraws*15+(isFirst?30:0)+hs.patternBonus
-      let mult=1;if(isFirst&&streak[n]>=4)mult=2;else if(isFirst&&streak[n]===3)mult=1.5;else if(isFirst&&streak[n]===2)mult=1.2
-      const gained=Math.round(base*mult);x.baseXp+=base;x.multiplierBonus+=gained-base;x.xp+=gained
-      if(date){const d=days[date]||(days[date]={});const q=d[n]||(d[n]={sessions:0,wins:0,selfdraws:0,patterns:0,firsts:0});q.sessions++;q.wins+=hs.wins;q.selfdraws+=hs.selfdraws;q.patterns+=hs.pattern?1:0;if(isFirst)q.firsts++}
-    })
-  })
-  Object.entries(days).forEach(([date,players])=>{Object.entries(players).forEach(([n,d])=>{
-    const x=touch(n)
-    // V146：每日雀士任務不再抽選；五種任務可同日各自累加，每種最多完成 2 次。
-    const completions=[
-      {count:Math.min(2,Math.floor((Number(d.selfdraws)||0)/1)),xp:50},
-      {count:Math.min(2,Math.floor((Number(d.wins)||0)/2)),xp:50},
-      {count:Math.min(2,Math.floor((Number(d.sessions)||0)/2)),xp:50},
-      {count:Math.min(2,Number(d.patterns)||0),xp:80},
-      {count:Math.min(2,Number(d.firsts)||0),xp:60}
-    ]
-    completions.forEach(task=>{const bonus=task.count*task.xp;x.taskXp+=bonus;x.xp+=bonus})
-  })})
-  Object.values(out).forEach(x=>Object.assign(x,v117LevelInfo(x.xp)))
-  return out
+  const counts=new Map()
+  for(const ss of sessions){
+    const nets=sessionNets(ss)
+    if(!ss.hands?.length&&!(ss.mode==='final'&&Object.values(nets).some(n=>n!==0)))continue
+    const names=new Set([...(ss.players||[]),...Object.keys(nets)].map(canonicalPlayerName).filter(Boolean))
+    for(const n of names)counts.set(n,(counts.get(n)||0)+1)
+  }
+  return Object.fromEntries([...counts].map(([n,count])=>[n,v117LevelInfo(count)]))
 }
 function v117AllTimeXpMap(){return v117BuildXpMap(appData?.sessions||[])}
-function v117LevelPill(name,map){const x=(map||v117AllTimeXpMap())[canonicalPlayerName(name)]||v117LevelInfo(0);return `<span class="v117-level-pill" title="${escapeHtml(x.title||'麻將初心者')}・${Number(x.xp||0).toLocaleString()} XP">Lv.${x.level||1}</span>`}
-function v117RulesHtml(){return `<button type="button" class="v117-rule-toggle" onclick="v117ToggleRules(this)"><span>等級說明</span><span>⌄</span></button><div class="v117-rule-body"><b>等級怎麼升？</b><div>每累積 500 XP 升 1 級，最高 Lv.100。輸錢不扣 XP。</div><div class="v117-rule-grid"><span>完成一將</span><span>+50 XP</span><span>胡牌</span><span>+10 XP／次</span><span>自摸</span><span>+15 XP／次</span><span>該將第一名</span><span>+30 XP</span><span>碰碰胡</span><span>+15 XP</span><span>混一色／小三元</span><span>+30 XP</span><span>四暗刻</span><span>+50 XP</span><span>清一色／大三元／MIGI／五暗刻</span><span>+80 XP</span></div><b>連勝加乘</b><div>連續 2 將第一名 ×1.2・3 將 ×1.5・4 將以上 ×2.0；沒拿第一就重新計算。</div><b>每日雀士任務</b><div>每天固定 5 種任務，可各自累加完成，單一任務每天最多完成 2 次：自摸 1 次 +50、胡牌 2 次 +50、完成 2 將 +50、特殊牌型 +80、第一名 +60。每日任務 Bonus 不套連勝倍率。</div></div>`}
+function v117LevelPill(name,map){
+  const x=(map||v117AllTimeXpMap())[canonicalPlayerName(name)]||v117LevelInfo(0)
+  return `<span class="v117-level-pill" title="${x.title}・累積 ${x.sessions} 將">Lv.${x.level}</span>`
+}
+function v117RulesHtml(){
+  return '<button type="button" class="v117-rule-toggle" onclick="v117ToggleRules(this)"><span>等級說明</span><span>⌄</span></button><div class="v117-rule-body">每結算一將，參與的人都累積一將，輸贏都算。第 1、3、6 將依序成為牌桌新秀、熟面孔、牌桌老班底。第 10、15 將再升級，之後每 5 將升一級。</div>'
+}
 function v117ToggleRules(btn){const body=btn?.nextElementSibling;if(!body)return;body.classList.toggle('open');const s=btn.querySelector('span:last-child');if(s)s.textContent=body.classList.contains('open')?'⌃':'⌄'}
-function v117LevelCardHtml(name){const x=v117AllTimeXpMap()[canonicalPlayerName(name)]||Object.assign({xp:0,taskXp:0,maxFirstStreak:0},v117LevelInfo(0));return `<div class="v117-level-card"><div class="v117-level-head"><div><div class="v117-level-title">${escapeHtml(x.title)}</div><div class="v117-level-big">Lv.${x.level}</div></div><div class="v117-xptext">累積 ${Number(x.xp).toLocaleString()} XP</div></div><div class="v117-xpbar"><span style="width:${x.pct}%"></span></div><div class="v117-xptext">${x.level>=100?'已達最高等級':`再 ${Number(x.toNext).toLocaleString()} XP 升 Lv.${x.level+1}`}・最高連續第一 ${x.maxFirstStreak||0} 將</div>${v117RulesHtml()}</div>`}
+function v117LevelCardHtml(name){
+  const x=v117AllTimeXpMap()[canonicalPlayerName(name)]||v117LevelInfo(0)
+  return `<div class="v117-level-card"><div class="v117-level-head"><b>${x.title}・Lv.${x.level}</b><span>累積 ${x.sessions} 將</span></div><div class="v117-xpbar"><span style="width:${x.pct}%"></span></div><div>再打 ${x.toNext} 將就升級</div>${v117RulesHtml()}</div>`
+}
 
 
 /* 房間成員：名字前顯示小型 Lv 框。 */
@@ -13403,21 +13373,56 @@ function v118XpRowsForIds(ids=[],players=[]){
   const after=v117AllTimeXpMap(), before=v118MapWithout(ids)
   return (players||[]).map(raw=>{
     const name=canonicalPlayerName(raw), a=after[name]||Object.assign({xp:0},v117LevelInfo(0)), b=before[name]||Object.assign({xp:0},v117LevelInfo(0))
-    return {name,gain:Math.max(0,Number(a.xp||0)-Number(b.xp||0)),before:b,after:a}
+    return {name,gain:Math.max(0,a.sessions-b.sessions),before:b,after:a}
   })
 }
-function v118XpBlock(rows,title='本將 XP'){
+function v118XpBlock(rows,title='牌桌成長'){
   if(!rows?.length)return ''
   return `<div class="v118-xp-wrap"><div class="v118-xp-head"><b>✨ ${escapeHtml(title)}</b><span class="muted">依實際牌局計算</span></div><div class="v118-xp-list">${rows.map(x=>{
     const up=Number(x.after.level||1)>Number(x.before.level||1)
-    return `<div class="v118-xp-row"><div class="v118-xp-name">${v117LevelPill(x.name)}<div><b>${escapeHtml(x.name)}</b><div class="v118-xp-sub">Lv.${x.before.level||1} → Lv.${x.after.level||1}${up?'<span class="v118-levelup">LEVEL UP</span>':''}</div></div></div><div class="v118-xp-gain">+${Number(x.gain||0).toLocaleString()} XP</div></div>`
+    return `<div class="v118-xp-row"><div class="v118-xp-name">${v117LevelPill(x.name,{[x.name]:x.after})}<div><b>${escapeHtml(x.name)}</b><div class="v118-xp-sub">${x.after.title}・再打 ${x.after.toNext} 將就升級${up?'<span class="v118-levelup">升級</span>':''}</div></div></div><div class="v118-xp-gain">+${x.gain} 將</div></div>`
   }).join('')}</div></div>`
+}
+function eveningHonorsHtml(sessions){
+  const ordered=[...sessions].sort((a,b)=>new Date(a.startedAt||a.createdAt)-new Date(b.startedAt||b.createdAt)||a.seriesIndex-b.seriesIndex)
+  const awards=[]
+  const last=ordered.at(-1)?.hands?.at(-1)
+  if(last&&['胡牌','自摸'].includes(last.result)){
+    const after=v187HandBalanceSnapshot(last)
+    const name=canonicalPlayerName(last.winner)
+    const before=last.balancesBefore||Object.fromEntries(Object.entries(after||{}).map(([n,v])=>[n,v-Number(last.changes?.[n]||0)]))
+    if(after&&Object.hasOwn(after,name)&&Number.isFinite(before[name])){
+      const reason=`最後一把${last.result}，從 ${money(before[name])} 到 ${money(after[name])}`
+      if(before[name]<0&&after[name]>0)awards.push(['🌊 海底翻身',name,reason])
+      const others=Object.keys(after).filter(n=>n!==name)
+      if(others.length>=3&&others.some(n=>before[n]>=before[name])&&others.every(n=>after[n]<after[name]))
+        awards.push(['🎯 一胡定江山',name,reason+'，獨居第一'])
+    }
+  }
+  const repeats=new Map(),steady=new Set()
+  for(const ss of ordered){
+    const records=ss.hands||[]
+    for(const h of records){
+      if(h.dealer&&h.repeats>0)repeats.set(h.dealer,Math.max(repeats.get(h.dealer)||0,Number(h.repeats)))
+    }
+    const rounds=new Set(records.map(h=>h.round||getRoundName(h.roundIndex)))
+    if(rounds.size>=16&&rounds.has('北4')){
+      for(const name of ss.players||[]){
+        if(!records.some(h=>h.result==='胡牌'&&h.discarder===name))steady.add(name)
+      }
+    }
+  }
+  const best=Math.max(0,...repeats.values())
+  for(const [name,n] of repeats)if(n===best)awards.push(['🏠 莊家釘子戶',name,`本輪最高連莊 ${n} 次`])
+  for(const name of steady)awards.push(['🧘 牌桌定海神針',name,'完整一將零放槍'])
+  if(!awards.length)return ''
+  return `<div class="v118-xp-wrap"><b>今晚的牌桌稱號</b>${awards.map(([title,name,why])=>`<div class="career-note"><b>${escapeHtml(name)}・${title}</b><br>${escapeHtml(why)}</div>`).join('')}</div>`
 }
 function v118RenderDoneXp(){
   const box=document.getElementById('doneSummary');if(!box||!v118LastSavedSessionId)return
   box.querySelectorAll('.v118-xp-wrap').forEach(x=>x.remove())
   const ss=(appData?.sessions||[]).find(x=>x.id===v118LastSavedSessionId);if(!ss)return
-  box.insertAdjacentHTML('beforeend',v118XpBlock(v118XpRowsForIds([ss.id],ss.players||[]),'本將獲得 XP'))
+  box.insertAdjacentHTML('beforeend',v118XpBlock(v118XpRowsForIds([ss.id],ss.players||[]),'本將成長'))
 }
 function v118SeriesSessions(){
   const start=seriesStartedAt?new Date(seriesStartedAt).getTime():0
@@ -13434,8 +13439,8 @@ showSeriesSettlement=function(){
   const r=v118OldShowSeriesSettlement.apply(this,arguments)
   const content=document.getElementById('seriesSettlementContent');if(!content||!Array.isArray(P)||P.length!==4)return r
   content.querySelectorAll('.v118-xp-wrap').forEach(x=>x.remove())
-  const sessions=v118SeriesSessions(), ids=sessions.map(x=>x.id)
-  if(ids.length)content.insertAdjacentHTML('beforeend',v118XpBlock(v118XpRowsForIds(ids,P),`本輪 ${ids.length} 將 XP`))
+  const sessions=seriesId?roomSessions(currentRoomId).filter(ss=>ss.seriesId===seriesId):v118SeriesSessions(), ids=sessions.map(x=>x.id)
+  if(ids.length)content.insertAdjacentHTML('beforeend',eveningHonorsHtml(sessions)+v118XpBlock(v118XpRowsForIds(ids,[...new Set(sessions.flatMap(ss=>ss.players||[]))]),`本輪 ${ids.length} 將成長`))
   return r
 }
 </script>
