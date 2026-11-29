@@ -1,5 +1,5 @@
-/* 誰與爭鋒 V190 Service Worker */
-const CACHE_NAME='mahjong-pwa-V190';
+/* 誰與爭鋒 V191 Service Worker */
+const CACHE_NAME='mahjong-pwa-V191';
 const APP_SHELL=['/','/manifest.webmanifest'];
 
 

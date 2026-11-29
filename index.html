@@ -12807,7 +12807,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V190'
+  const APP_VERSION='V191'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -14541,9 +14541,37 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
 #projectionPhoneDetails button{min-height:44px;min-width:44px;touch-action:manipulation}
 .projection-phone-dialog-bar button{border:0;border-radius:12px;padding:0 14px;background:#efe6fa;color:#524067;font-weight:800;font-size:15px}
 #projectionPhoneDetailsContent{margin:0;padding:0;border:0;box-shadow:none;background:none;height:auto!important}
-#projectionPhoneDetailsContent .cashflow-scroll{overflow:auto}
-#projectionPhoneDetailsContent .cashflow-table :is(th,td){font-size:14px;padding:7px 5px;white-space:normal;overflow-wrap:anywhere}
-#projectionPhoneDetailsContent .cashflow-note{font-size:13px}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"]{
+  width:min(800px,calc(100% - 2 * max(12px,env(safe-area-inset-left),env(safe-area-inset-right))));
+  max-width:none;height:fit-content;
+}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] #projectionPhoneDetailsContent{
+  display:block!important;padding:0!important;overflow:visible;
+}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] .cashflow-scroll{
+  margin-top:0!important;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;
+}
+/* Override legacy projection cells only in the phone cashflow dialog. */
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] .cashflow-table{
+  table-layout:auto!important;border-spacing:3px!important;
+}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] .cashflow-table :is(th,td){
+  min-width:56px!important;max-width:none!important;padding:6px 7px!important;
+  line-height:1.2!important;letter-spacing:normal!important;overflow:visible!important;
+}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] .cashflow-table th{
+  color:#514153;font-size:clamp(17px,2.35vw,21px)!important;overflow-wrap:anywhere!important;
+}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] .cashflow-table td{
+  color:#4e4353;font-size:clamp(18px,2.7vw,23px)!important;font-weight:700;
+  font-variant-numeric:tabular-nums;white-space:nowrap!important;overflow-wrap:normal!important;
+}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] .cashflow-table td.pos{color:#245e46}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] .cashflow-table td.neg{color:#823849}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] .cashflow-table td.cashflow-total{font-size:clamp(19px,3vw,25px)!important;font-weight:900}
+#game #projectionPhoneDetails[data-source="cashflowMatrix"] .cashflow-note{
+  display:block!important;margin-top:5px;color:#5e4d61;font-size:14px;line-height:1.4;
+}
 #projectionPhoneDetailsContent .pattern-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:8px}
 #projectionPhoneDetailsContent .pattern{font-size:16px}
 #projectionPhoneDetailsContent .fraud-victim{padding:6px 8px;margin:4px 0}

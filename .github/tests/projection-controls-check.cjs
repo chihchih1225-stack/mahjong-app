@@ -134,7 +134,7 @@ async function checkUndo(browser,viewport,iphone) {
         const cash=document.querySelector('#projectionPhoneCashflowButton').getBoundingClientRect();
         const exit=document.querySelector('#projectionExitBtn').getBoundingClientRect();
         const controls=[...document.querySelectorAll('#projectionExitBtn,#projectionPhoneCashflowButton,#projectionScorePanel button:not(#projectionPhoneFraud button),#playerStats .player-card')]
-          .map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {text:e.textContent.trim().slice(0,16),height:r.height,width:r.width,reachable:e.contains(hit),inside:r.bottom<=innerHeight+1&&r.right<=innerWidth+1};});
+          .map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {text:e.textContent.trim().slice(0,16),height:e.offsetHeight,width:e.offsetWidth,reachable:e.contains(hit),inside:r.bottom<=innerHeight+1&&r.right<=innerWidth+1};});
         return {fits:a.right<=b.left&&b.width>a.width,headerCash:cash.bottom<=a.top&&cash.right<=exit.left&&Math.abs(cash.top-exit.top)<=1,scroll:panel.scrollHeight-panel.clientHeight,controls};
       });
       assert.ok(placement.fits&&placement.headerCash&&placement.scroll<=1,JSON.stringify(placement));
@@ -161,10 +161,38 @@ async function checkUndo(browser,viewport,iphone) {
       const details=page.locator('#projectionPhoneDetails');
       assert.ok(await details.isVisible());
       assert.equal(await details.locator('#projectionPhoneDetailsContent').textContent(),matrixText);
+      const legibility=await details.evaluate(dialog=>{
+        const scroll=dialog.querySelector('.cashflow-scroll'), table=scroll.querySelector('table');
+        const close=dialog.querySelector('.projection-phone-dialog-bar button').getBoundingClientRect();
+        const font=selector=>Math.min(...Array.from(table.querySelectorAll(selector),cell=>parseFloat(getComputedStyle(cell).fontSize)));
+        return {names:font('th'),amounts:font('td:not(.cashflow-total)'),totals:font('td.cashflow-total'),overflow:scroll.scrollWidth-scroll.clientWidth,
+          topGap:table.getBoundingClientRect().top-close.bottom,tableTop:table.getBoundingClientRect().top,closeBottom:close.bottom};
+      });
+      assert.ok(legibility.names>=17&&legibility.amounts>=18&&legibility.totals>=19,JSON.stringify(legibility));
+      assert.ok(legibility.overflow<=1&&legibility.topGap>=-1&&legibility.topGap<=24,JSON.stringify(legibility));
       await page.goBack();
       assert.equal(await details.isVisible(),false);
       assert.ok(await page.locator('#game').evaluate(e=>e.classList.contains('projection-mode')));
       assert.deepEqual(await inspect(),first);
+      if(viewport.width<=568){
+        await page.evaluate(()=>{
+          const order=['超級長的玩家暱稱甲','很長的玩家暱稱乙','丙丙丙丙丙','測試玩家丁'];
+          const rows=order.map((from,i)=>({from,against:[0,1234567,-7654321,2345678],others:10000+i,total:-9876543,unexplained:5432109}));
+          document.getElementById('cashflowMatrix').innerHTML=cashflowTableHtml(order,rows);
+        });
+        await click('#projectionPhoneCashflowButton');
+        const overflow=await details.locator('.cashflow-scroll').evaluate(scroll=>{
+          const amount=scroll.querySelector('td.cashflow-total');
+          scroll.scrollLeft=scroll.scrollWidth;
+          const cell=amount.getBoundingClientRect(), range=document.createRange();
+          range.selectNodeContents(amount);
+          const text=range.getBoundingClientRect();
+          return {canScroll:scroll.scrollLeft>0,atEnd:cell.right<=scroll.getBoundingClientRect().right+1,
+            fits:text.left>=cell.left&&text.right<=cell.right,wrap:getComputedStyle(amount).whiteSpace,amount:amount.textContent};
+        });
+        assert.ok(overflow.canScroll&&overflow.atEnd&&overflow.fits&&overflow.wrap==='nowrap'&&overflow.amount==='-$9,876,543',JSON.stringify(overflow));
+        await click('.projection-phone-dialog-bar button');
+      }
     }
 
     await click('#projectionScorePanel [data-proj-result="流局"]');
@@ -225,6 +253,10 @@ async function checkUndo(browser,viewport,iphone) {
     for(const [width,height] of [[874,402],[667,375],[390,844],[320,568]]){
       await checkUndo(chromiumBrowser,{width,height},false);
       console.log('PASS Chromium recorder undo',width,height);
+    }
+    for(const [width,height] of [[874,402],[568,320]]){
+      await checkUndo(chromiumBrowser,{width,height},true);
+      console.log('PASS Chromium phone touch cashflow',width,height);
     }
     if(existsSync(webkit.executablePath())){
       webkitBrowser=await webkit.launch();
