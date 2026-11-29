@@ -9,7 +9,7 @@
 <script>
 const categories=['角色','髮型','表情','服裝','配件','膚色','髮色']
 const haircuts=[['側分短髮','齊瀏海','丸子頭','波浪長髮','長直髮','雙麻花辮','高馬尾'],['俐落平頭','中分短髮','自然捲','油頭','鳳梨沖天頭','香菇頭']]
-const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉'],['翡翠襯衫','芋紫帽T','棒球外套','海軍條紋','盤扣上衣','丹寧吊帶','荷包蛋圍裙','西瓜球衣','珍奶店員','自摸戰袍'],['無','圓眼鏡','發財帽','太陽眼鏡','金耳環','蚊香眼鏡','骰子髮箍','荷包蛋髮夾','紅中胸章'],['白皙','小麥','古銅'],['自然棕','柔黑','栗紅','奶茶金','霧紫']]
+const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉'],['鼠尾草珍珠衫','芋泥帽T','棒球外套','海軍條紋','盤扣上衣','丹寧吊帶','荷包蛋圍裙','西瓜球衣','珍奶店員','雀神絨外套'],['無','玫瑰金圓框','星光貝雷帽','琥珀墨鏡','珍珠耳墜','蚊香眼鏡','骰子髮箍','荷包蛋髮夾','紅中胸章'],['白皙','小麥','古銅'],['自然棕','柔黑','栗紅','奶茶金','霧紫']]
 const limits=[9,7,6,10,9,3,5],key='mahjong-sticker-look-v2'
 let look=[0,0,2,0,0,0,0],active=0
 try{
@@ -87,30 +87,21 @@ const garment=document.createElement('canvas');garment.width=garment.height=256
 function drawOutfit(c,mask,top,center,width,outfit){
  const g=garment.getContext('2d')
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,256,256)
- g.drawImage(mask,0,0)
- g.globalCompositeOperation='source-atop'
- g.setTransform(2.56,0,0,2.56,0,0)
- g.fillStyle=['#92ccae','#c2a9df','#9aaccd','#fff1da','#79b9ad','#f2cc94','#ffa98c','#91d5a4','#e1c19d','#936f98'][outfit];g.globalAlpha=.60
- g.fillRect(0,0,100,100);g.globalAlpha=1
- g.strokeStyle='#797383';g.lineWidth=.85
- function shape(path,color){const p=new Path2D(path);g.fillStyle=color;g.fill(p);g.stroke(p)}
- g.save();g.translate(center,top);g.scale(width/100,(100-top)/25);g.translate(-50,-5)
- if(outfit===0){shape('M30 0 L50 10 L39 16Z M70 0 L50 10 L61 16Z','#c3e6c7');g.fillRect(49.5,14,1,25)}
- if(outfit===1){shape('M25 0 Q32 15 49 11 Q36 20 25 7Z M75 0 Q67 15 51 11 Q64 20 75 7Z','#ddc9ee');g.fillStyle='#faf4fc';g.fillRect(42,11,1.4,11);g.fillRect(57,11,1.4,11)}
- if(outfit===2){shape('M0 0 L23 0 L14 38 L0 38Z M100 0 L77 0 L86 38 L100 38Z','#fff0d9');g.fillStyle='#f3eddb';g.fillRect(49,0,2,40)}
- if(outfit===3){g.fillStyle='#87a9b4';for(let i=11;i<45;i+=6)g.fillRect(0,i,100,2)}
- if(outfit===4){g.strokeStyle='#f8e7b7';for(let i=11;i<32;i+=7)g.stroke(new Path2D('M44 '+i+' q3 -3 6 0 q3 3 6 0'))}
- if(outfit===5){shape('M27 0 L31 0 L37 14 L63 14 L69 0 L73 0 L70 38 L30 38Z','#859fc0');shape('M43 20 H57 V27 Q49 32 43 27Z','#9eb6d2')}
- if(outfit===6||outfit===8||outfit===9){
-   const cx=50,cy=17
-   if(outfit===6){shape('M36 18 Q30 11 41 9 Q50 4 57 9 Q70 9 66 19 Q63 26 50 23 Q39 27 36 18Z','#fffbed');g.fillStyle='#f4ad38';g.beginPath();g.ellipse(cx,cy-2,6,5,0,0,Math.PI*2);g.fill()}
-   if(outfit===8){shape('M40 9 H60 L58 26 H42Z','#f6e1ba');g.fillStyle='#785847';for(const [x,y] of [[46,20],[54,20],[49,24]]){g.beginPath();g.arc(x,y,1.7,0,7);g.fill()}g.fillRect(52,5,2.5,7)}
-   if(outfit===9){g.fillStyle='#fff1cc';g.font='bold 13px system-ui';g.textAlign='center';g.fillText('自摸',cx,cy+5)}
- }
- if(outfit===7){g.fillStyle='#ed878a';g.fillRect(0,8,100,23);g.fillStyle='#685049';for(let x=10;x<100;x+=13){g.beginPath();g.ellipse(x,16+(x%3)*2,1.1,2.5,.4,0,7);g.fill()}}
- g.restore();g.globalCompositeOperation='source-over'
+ const fabric=sheets[5],sw=fabric.width/2,sh=fabric.height/5
+ const scale=2.56,neck=top*scale,chestHeight=256-neck
+ // Extend the textile above the neckline so both shoulders stay covered.
+ const fabricHeight=chestHeight/.74
+ g.drawImage(fabric,(outfit%2)*sw,Math.floor(outfit/2)*sh,sw,sh,
+   (center-width/2)*scale-2,neck-.26*fabricHeight,width*scale+4,fabricHeight+2)
+ g.globalCompositeOperation='destination-over'
+ g.drawImage(fabric,(outfit%2)*sw,Math.floor(outfit/2)*sh,sw,sh,0,0,256,256)
+ g.globalCompositeOperation='soft-light'
+ g.globalAlpha=.5;g.drawImage(mask,0,0);g.globalAlpha=1
+ g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0)
+ g.globalCompositeOperation='source-over'
  c.drawImage(garment,0,0,100,100)
 }
+const accessoryBounds=[[13, 87, 230, 95], [267, 53, 233, 150], [522, 89, 236, 95], [85, 294, 87, 185], [264, 333, 239, 100], [538, 279, 200, 205], [13, 576, 230, 144], [315, 557, 137, 171]]
 function paint(canvas,state){
  const [role,hair,expression,outfit,accessory,skin,hairColor]=state
  const c=canvas.getContext('2d');c.setTransform(canvas.width/100,0,0,canvas.height/100,0,0)
@@ -120,36 +111,21 @@ function paint(canvas,state){
  const people=role===0?[[44,11],[45,11],[47,11],[44,11],[45,11],[45,11],[45,11]]:[[41,11],[41,11],[40,11],[40,11],[46,11],[45,11]]
  const animals=[[36,16],[40,15],[37,12],[44,16],[41,15],[31,18],[29,22]]
  const [y,gap]=role<2?people[hair]:animals[role-2]
- const x=center
- c.save();c.translate(x,y);c.scale(gap/15,1);c.translate(-50,-y)
- c.lineWidth=1.7;c.strokeStyle='#263a30'
- function ellipse(x,y,rx,ry,fill){c.beginPath();c.ellipse(x,y,rx,ry,0,0,2*Math.PI);c.fillStyle=fill;c.fill();c.stroke()}
- if(accessory===1||accessory===3||accessory===5){
-   for(const x of [35,65])ellipse(x,y,10,accessory===3?5.5:7,accessory===3?'#243934':accessory===5?'#f8e6f4':'#cfac6c28')
-   c.stroke(new Path2D('M45 '+y+' q5 -3 10 0 M25 '+y+' l-5 -2 M75 '+y+' l5 -2'))
-   if(accessory===5){c.lineWidth=.9;c.strokeStyle='#ad5296';for(const x of [35,65]){c.beginPath();for(let i=0;i<85;i++){const angle=i*.14,r=i*.071;c.lineTo(x+r*Math.cos(angle),y+r*Math.sin(angle))}c.stroke()}}
- }else if(accessory===2){
-   c.save();c.translate(50,Math.max(13,y-29));c.scale(1.45,1.1);c.rotate(-.05)
-   const cap=new Path2D('M-19 5 Q-17 -10 0 -8 Q14 -8 18 5 L16 8 L-20 8Z')
-   c.fillStyle='#529371';c.fill(cap);c.stroke(cap)
-   c.fillStyle='#efe3a2';c.fillRect(-20,5,39,3);c.fillStyle='#fff2c4';c.font='bold 10px system-ui';c.textAlign='center';c.fillText('發',0,4);c.restore()
- }else if(accessory===4){
-   c.strokeStyle='#8a5a25';for(const x of [28,72])ellipse(x,y+13,2.1,3,'#f4c656')
+ if(!accessory)return
+ const trim=accessoryBounds[accessory-1]
+ function wear(x,y,width,maxHeight){
+   const height=Math.min(maxHeight,width*trim[3]/trim[2])
+   c.drawImage(sheets[6],...trim,x-width/2,y-height/2,width,height)
  }
- if(accessory===6||accessory===7){
-   const crown=Math.max(9,y-32)
-   c.strokeStyle='#805a77';c.lineWidth=1.8
-   if(accessory===6){c.stroke(new Path2D('M24 '+(crown+16)+' Q47 '+(crown-11)+' 76 '+(crown+15)))
-     for(const x of [37,62]){c.fillStyle='#fff7e4';c.fillRect(x-5,crown-4,10,10);c.strokeRect(x-5,crown-4,10,10);for(const dx of [-2,2])ellipse(x+dx,crown+1+dx,.7,.7,'#c9555b')}
-   }else{ellipse(69,crown+12,9,5,'#fff8db');ellipse(69,crown+12,3,3,'#edb23e')}
+ if([1,3,5].includes(accessory))wear(center,y,gap*4.1,23)
+ if(accessory===2)wear(center-2,Math.max(12,y-26),role<2?59:66,26)
+ if(accessory===4){
+   for(const side of [-1,1])wear(center+side*(gap*1.85),y+12,5.2,9)
  }
- c.restore()
- if(accessory===8){
-   // Pin to the fabric itself, below the central neckline.
-   c.save();c.translate(pinX,pinY);const z=Math.min(1,(100-top)/17);c.scale(z,z)
-   c.fillStyle='#fff8de';c.strokeStyle='#987d65';c.lineWidth=.7;c.fillRect(-5,-6,10,12);c.strokeRect(-5,-6,10,12)
-   c.fillStyle='#ba4954';c.font='bold 10px system-ui';c.textAlign='center';c.fillText('中',0,4);c.restore()
- }
+ if(accessory===6)wear(center,Math.max(13,y-21),role<2?52:62,33)
+ if(accessory===7)wear(center+gap*1.18,y-15,17,12)
+ if(accessory===8)wear(pinX,pinY,Math.min(9,100-top),Math.min(13,100-top))
+
 }
 const tabs=document.createElement('div'),picks=document.createElement('div');tabs.className='tabs';picks.className='picks'
 document.querySelector('.options').append(tabs,picks)
@@ -165,7 +141,7 @@ function render(){
  })
 }
 async function init(){
- const images=await Promise.all(['studio-girl.webp','studio-boy.webp','studio-farm.webp','studio-pets.webp','studio-extra.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
+ const images=await Promise.all(['studio-girl.webp','studio-boy.webp','studio-farm.webp','studio-pets.webp','studio-extra.webp','wardrobe-fabric.webp','wardrobe-jewels.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
  sheets.push(...images)
  categories.forEach((name,i)=>{const button=document.createElement('button');button.textContent=name;button.onclick=()=>{active=i;render()};tabs.append(button)})
  render();save.disabled=false
