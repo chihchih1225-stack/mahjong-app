@@ -25,8 +25,8 @@ const nextMatch=html.slice(matchStart,matchEnd);
 assert.ok(nextMatch.indexOf('localStorage.setItem(ACTIVE_GAME_KEY') < nextMatch.indexOf('ensureRoomMembers(room,nextPlayers)'), 'Room membership must change only after storage succeeds');
 assert.ok(nextMatch.indexOf('localStorage.setItem(ACTIVE_GAME_KEY') < nextMatch.indexOf("seatResult.innerHTML=''"), 'Seat UI must clear only after storage succeeds');
 // Projection viewer cards must be scoped to live-viewer-mode only.
-must('projection-mode.live-viewer-mode:not(.hidden) #playerStats .viewer-player-card.pos-top');
-must('projection-mode.live-viewer-mode:not(.hidden) #playerStats .viewer-player-card.pos-left');
+must('if(projected)return gameSeatCardsHtml(seats,false)');
+must('if(liveViewerMode) return');
 // No unrelated projection CSS patch should be included in this safe branch.
 assert.ok(!html.includes('v185-live-projection-hotfix'));
 assert.ok(!html.includes('v185-projection-seats-fix2'));
@@ -34,4 +34,4 @@ console.log('V185 static regression guards PASS');
 
 // Preview must never write to the production-connected PocketBase backend.
 must("const previewHost=/\\.vercel\\.app$/i.test(location.hostname)");
-must("if(previewHost && !['GET','HEAD','OPTIONS'].includes(method))");
+must("if(previewHost && !['GET','HEAD','OPTIONS'].includes(method) && !isAuthOnlyRequest)");

@@ -73,26 +73,41 @@ async function viewerPresentation(page,viewport){
     const box=s=>document.querySelector(s).getBoundingClientRect()
     const textSize=s=>parseFloat(getComputedStyle(document.querySelector(s)).fontSize)
     const status=box('.game-status-card'),cash=box('.game-cashflow-card')
-    const latest=box('#projectionLatestHand'),matrix=box('#cashflowMatrix')
+    const wide=innerWidth>innerHeight
+    const latestSelector=wide?'#projectionPhoneLatest':'#projectionLatestHand'
+    const latest=box(latestSelector),matrix=box('#cashflowMatrix')
     const ticker=document.querySelector('#liveTickerTrack'),track=box('#liveTickerTrack'),wrap=box('#liveTickerWrap')
     return {cash:cash.width,status:status.width,latestTop:latest.top,matrixTop:matrix.top,
-      latestText:textSize('#projectionLatestHand'),cellText:textSize('.cashflow-table td'),
+      latestText:textSize(latestSelector),cellText:textSize('.cashflow-table td'),latestHeight:latest.height,
+      statusTop:status.top,cashTop:cash.top,latestLeft:latest.left,matrixLeft:matrix.left,
       tickerAlign:getComputedStyle(ticker).textAlign,tickerDelta:Math.abs((track.left+track.width/2)-(wrap.left+wrap.width/2)),
       tickerInset:track.left-wrap.left}
   })
-  if(viewport.width>viewport.height)assert.ok(dims.cash<dims.status,JSON.stringify(dims))
-  assert.ok(dims.latestTop<dims.matrixTop&&dims.latestText>dims.cellText,JSON.stringify(dims))
+  if(viewport.width>viewport.height){
+    assert.ok(dims.cash>dims.status&&dims.cashTop===dims.statusTop,JSON.stringify(dims))
+    assert.ok(dims.latestHeight>0&&dims.latestLeft<dims.matrixLeft,JSON.stringify(dims))
+  }else assert.ok(dims.latestTop<dims.matrixTop&&dims.latestText>dims.cellText,JSON.stringify(dims))
   assert.equal(dims.tickerAlign,'center')
   assert.ok(dims.tickerDelta<1&&dims.tickerInset>=10,JSON.stringify(dims))
 }
-async function project(page){ await page.evaluate(()=>{document.documentElement.requestFullscreen=undefined; toggleProjectionMode()}); }
+async function project(page,enter,landscapeViewport){
+  const auto=landscapeViewport.width>landscapeViewport.height&&await page.evaluate(()=>matchMedia('(pointer:coarse)').matches)
+  if(auto){
+    await page.setViewportSize(enter?landscapeViewport:{width:landscapeViewport.height,height:landscapeViewport.width})
+    await page.waitForFunction(wide=>document.querySelector('#game').classList.contains('phone-projection')===wide,enter)
+  }else await page.evaluate(wide=>{
+    document.documentElement.requestFullscreen=undefined
+    if(document.querySelector('#game').classList.contains('projection-mode')!==wide)toggleProjectionMode()
+  },enter)
+}
 async function check(page,url,html){
+  const viewport=page.viewportSize();
+  const wide=viewport.width>viewport.height;
   await view(page,url,html);
   await recorder(page);
   seatsOk(await state(page,'#seatPicker'),['阿北','阿東','阿西','阿南'],false);
-  await project(page);
-  const phone=await page.evaluate(()=>isProjectionPhoneRecorder());
-  const m=seatsOk(await state(page),['阿北','阿東','阿西','阿南'],true,phone);
+  await project(page,true,viewport);
+  const m=seatsOk(await state(page),['阿北','阿東','阿西','阿南'],true,wide);
   assert.equal(m.left.money,'+$1,200');
   assert.ok(m.left.dealer && m.left.water==='92%');
   await page.locator('#playerStats .pos-right').click();
@@ -104,9 +119,9 @@ async function check(page,url,html){
     P=['阿北','阿西','新上桌的長名字','阿東'];seats=['阿西','新上桌的長名字','阿東','阿北'];recorderPlayer='阿北';
     dealer='阿西';repeats=2;balances={阿北:300,阿西:1600,新上桌的長名字:-1000,阿東:-900};renderGame();
   });
-  const next=seatsOk(await state(page),['新上桌的長名字','阿東','阿西','阿北'],true,phone);
+  const next=seatsOk(await state(page),['新上桌的長名字','阿東','阿西','阿北'],true,wide);
   assert.ok(next.right.dealer && next.right.text.includes('莊・連2') && next.bottom.money==='+$300');
-  await project(page);
+  await project(page,false,viewport);
   seatsOk(await state(page,'#seatPicker'),['新上桌的長名字','阿東','阿西','阿北'],false);
   assert.equal(await page.evaluate(()=>buildSeatMap()._recorder_wind),'北');
 
@@ -126,13 +141,14 @@ async function check(page,url,html){
   },fixtures);
   assert.equal((await page.evaluate(()=>window.liveAuditRequests)).length,1,'unchanged live match only fetches metadata');
   seatsOk(await state(page),['阿北','阿東','阿西','阿南'],false);
-  await project(page);
+  await project(page,true,viewport);
   const vm=seatsOk(await state(page),['阿北','阿東','阿西','阿南'],false);
   await viewerPresentation(page,page.viewportSize());
   assert.ok(vm.left.dealer && vm.left.money===' +$1,200'.trim() && vm.left.water==='92%');
   assert.equal(await page.locator('#playerStats [onclick]').count(),0);
   assert.equal(await page.locator('#projectionScorePanel').isVisible(),false);
-  assert.equal(await page.locator('#cashflowMatrix + #projectionLatestHand').isVisible(),true);
+  assert.equal(await page.locator('#cashflowMatrix + #projectionLatestHand').isVisible(),!wide);
+  if(wide)assert.equal(await page.locator('#projectionPhoneLatest').isVisible(),true);
   await page.evaluate(async()=>{
     const {session}=window.projectionFixture;
     session.players=['east','west','north','sub'];
@@ -144,14 +160,15 @@ async function check(page,url,html){
   const updated=seatsOk(await state(page),['新上桌的長名字','阿東','阿西','阿北'],false);
   await viewerPresentation(page,page.viewportSize());
   assert.ok(updated.right.dealer && updated.right.text.includes('莊・連2') && updated.bottom.money===' +$300'.trim());
+  if(wide)assert.match(await page.locator('#projectionPhoneLatest').textContent(),/阿西.*自摸/);
+  await project(page,false,viewport);
   assert.match(await page.locator('#playerStats .pos-right .viewer-player-meta').textContent(),/自摸 1/);
-  await project(page);
   seatsOk(await state(page),['新上桌的長名字','阿東','阿西','阿北'],false);
   await page.evaluate(async()=>{
     delete window.projectionFixture.session.seat_map._recorder_wind;
     await v32LoadLiveSession('testgame',false);
   });
-  await project(page);
+  await project(page,true,viewport);
   const legacy=seatsOk(await state(page),['阿西','新上桌的長名字','阿北','阿東'],false);
   assert.ok(legacy.bottom.money===' $-900'.trim());
 }

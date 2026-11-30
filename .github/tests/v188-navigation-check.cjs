@@ -44,7 +44,7 @@ async function readOnly(browser,options){
   const {p,errors,writes}=await open(browser,options);
   try{
     assert.equal(await p.locator('#pageUtilityBar .utility-refresh').count(),0);
-    assert.equal(await p.getByRole('button',{name:'更新直播',exact:true}).count(),1);
+    assert.equal(await p.getByRole('button',{name:'↻ 重新整理',exact:true}).count(),1);
     assert.equal(await p.locator('#v48PlayerA,#v48PlayerB').count(),0);
     assert.equal(await p.locator('#roomHistory .session-row').count(),3);
     await p.locator('#roomHistory .v115-history-toggle').first().click();

@@ -2,7 +2,7 @@ require('../../tests/v187-2-room-net.cjs')
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 const src=fs.readFileSync('index.html','utf8');
 const fn=n=>{const m=new RegExp('(?:async )?function '+n+'\\(').exec(src);assert.ok(m,n);const j=src.indexOf('\n}',m.index);return src.slice(m.index,j+2)};
-const names=['v187ShuffleSeats','gamePlayerColors','emptyCashflow','handCashflowTransfers','buildCashflowMatrix','v187CashflowRows','cashflowParticipantNames','mergeLiveCashflowSnapshot','cashflowTableHtml','renderCashflowMatrix','buildTrendSeries','renderMoneyPie','v187TickerEvents','getTablePosition','v32ViewerStatsHtml','v187HandBalanceSnapshot','v187DisplayHandBalances','v187LiveCurrentBalances','v186RenderLiveHands','v186LoadPreviousSeries','v187FindNextLiveSession','v32LoadLiveSession','buildSeatMap','flushRecorderSync','commitHandToCashflowLedger','rollbackHandFromCashflowLedger','sessionNets','kingReignDuration','roomKingHistoryHtml'];
+const names=['v187ShuffleSeats','gamePlayerColors','emptyCashflow','handCashflowTransfers','buildCashflowMatrix','v187CashflowRows','cashflowParticipantNames','mergeLiveCashflowSnapshot','cashflowTableHtml','renderCashflowMatrix','buildTrendSeries','renderMoneyPie','v187TickerEvents','getTablePosition','getPlayerWind','gameSeatCardsHtml','v32ViewerStatsHtml','v187HandBalanceSnapshot','v187DisplayHandBalances','v187LiveCurrentBalances','v186RenderLiveHands','v186LoadPreviousSeries','v187FindNextLiveSession','v32LoadLiveSession','buildSeatMap','flushRecorderSync','commitHandToCashflowLedger','rollbackHandFromCashflowLedger','sessionNets','kingReignDuration','roomKingHistoryHtml'];
 const context={assert,console,canonicalPlayerName:s=>s||'',canonicalRoomPlayerName:p=>p?.display_name||'',escapeHtml:s=>String(s),money:n=>(n<0?'-$':'+$')+Math.abs(n),pbFilterValue:s=>s,v32SessionIsFresh:()=>true,fixtureDate:'2026-11-26 12:00:00.000Z'};
 vm.createContext(context);
 const run=s=>vm.runInContext(s,context);
@@ -87,10 +87,12 @@ for(let i=0;i<4;i++){
   for(let j=0;j<4;j++){
     const pos=directions[(j-i+4)%4];
     assert.equal(getTablePosition(seats[j]),pos);
-    for(const output of [live,projected]){
-      assert.ok(output.split('<div class="viewer-player-card ').some(card=>
-        card.startsWith('pos-'+pos+' ')&&card.includes(winds[j]+'家・'+seats[j]+' ')));
-    }
+    assert.ok(live.split('<div class="viewer-player-card ').some(card=>
+      card.startsWith('pos-'+pos+' ')&&card.includes(winds[j]+'家・'+seats[j]+' ')));
+    assert.ok(projected.split('<div class="player-card ').some(card=>
+      card.startsWith('pos-'+pos+' ')&&card.includes(winds[j]+'家')&&
+      card.includes('class="player-name">'+seats[j])));
+    assert.doesNotMatch(projected,/onclick=/);
   }
 }
 assert.deepEqual(seats,expected);

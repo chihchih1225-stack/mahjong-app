@@ -2685,7 +2685,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
     <div class="room-dashboard-header">
       <div class="room-dashboard-identity"><div class="muted">ROOM</div><h2 id="roomDashboardTitle" style="margin:3px 0 0"></h2><div id="roomInviteCodeDisplay" class="muted" style="margin-top:5px"></div></div>
       <div class="room-dashboard-actions">
-        <button class="nav-action" onclick="refreshCurrentRoom()">↻ 更新房間</button><button class="nav-action" onclick="show('home')">⌂ 回到首頁</button>
+        <button id="roomRefreshBtn" type="button" class="nav-action" onclick="refreshCurrentRoom()">↻ 更新房間</button><button class="nav-action" onclick="show('home')">⌂ 回到首頁</button>
         <button id="deleteRoomBtn" class="link hidden" style="color:#b94f5f;background:#fff0f2" onclick="deleteCurrentRoom()">刪除房間</button>
       </div>
     </div>
@@ -2708,8 +2708,8 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
   </div>
 
 
-  <div class="card room-protected">
-    <div class="toprow"><h2>📡 即時牌局</h2><button class="link" onclick="syncCurrentRoomLiveSession()">更新直播</button></div>
+  <div class="card room-protected room-live-card">
+    <div class="toprow"><h2>📡 即時牌局</h2><button id="roomLiveRefreshBtn" type="button" class="secondary" onclick="refreshRoomLiveList()">↻ 重新整理</button></div>
     <div id="roomLiveSession"><div class="muted">正在確認目前是否有進行中的牌局…</div></div>
   </div>
 
@@ -3201,6 +3201,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
   id="game"
   class="hidden"
 >
+  <div class="projection-toolbar">
   <button id="projectionExitBtn" class="projection-exit-btn" type="button" onclick="toggleProjectionMode()">結束投屏</button>
   <div id="projectionPhoneHeader" class="projection-phone-only">
     <span id="projectionPhoneRound"></span><span id="projectionPhoneDealer"></span>
@@ -3215,6 +3216,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
   </div>
 
 
+  </div>
   <div id="liveTickerWrap" class="live-ticker-wrap">
     <div id="liveTickerTrack" class="live-ticker-track">🀄 牌局進行中　・　🍀 摸起來！摸起來！　・　💰 結帳才是大事</div>
   </div>
@@ -4613,7 +4615,7 @@ window.addEventListener('popstate',()=>{
     else if(section==='dealerSetup')show('seat')
     else if(section==='midgameSetup')show('setup')
     else if(section==='nextMatchSetup')show('done')
-    else if(section==='game'&&document.getElementById('game')?.classList.contains('projection-mode'))toggleProjectionMode()
+    else if(section==='game'&&document.querySelector('#game.projection-mode:not(.phone-projection)'))toggleProjectionMode()
     else if(section==='game'&&liveViewerMode)exitLiveViewer()
     else if(section==='game')uiAlert('這場計分還沒結束，請使用計分畫面上的按鈕。','牌局進行中')
     else if(section==='final')show('setup')
@@ -7569,24 +7571,29 @@ function getPlayerWind(player){
 
 
 
-function renderLiveStats(){
-  const maxBalance=Math.max(...P.map(p=>Number(balances[p]||0)))
-  const playerCardsHtml=P.map(player=>{
+function gameSeatCardsHtml(players,interactive){
+  const maxBalance=Math.max(...players.map(p=>Number(balances[p]||0)))
+  return players.map(player=>{
     // V86：直播同步瞬間即使某個舊名稱沒有對到，也先以 0 顯示，不能整頁炸掉。
     const net=Number(balances[player]||0)
     const height=getWaterHeight(net)
-    const safePlayer=player.replace(/'/g,"\\'")
+    const selection=interactive?
+      'data-player="'+escapeHtml(player)+'" onclick="handlePlayerCardClick(this.dataset.player)"':''
+    const won=interactive&&winner===player, lost=interactive&&discarder===player
     return `
-      <div class="player-card pos-${getTablePosition(player)} selectable ${player===dealer?'dealer-seat':''} ${net>=0?'balance-high':'balance-low'} ${net===maxBalance?'leader':''} ${winner===player?'pick-winner':''} ${discarder===player?'pick-discarder':''}"
-        onclick="handlePlayerCardClick('${safePlayer}')">
+      <div class="player-card pos-${getTablePosition(player)} ${interactive?'selectable':''} ${player===dealer?'dealer-seat':''} ${net>=0?'balance-high':'balance-low'} ${net===maxBalance?'leader':''} ${won?'pick-winner':''} ${lost?'pick-discarder':''}"
+        ${selection}>
         <div class="water ${net>=0?'high':'low'}" style="height:${height}%"></div>
         <div class="player-content">
-          <div class="player-wind">${getPlayerWind(player)}家${player===recorderPlayer?'<span class="recorder-tag">記錄者</span>':''}${winner===player?`<span class="player-pick-tag win">${result==='詐胡'?'詐胡':result==='自摸'?'自摸':'胡牌'}</span>`:''}${discarder===player?'<span class="player-pick-tag discard">放槍</span>':''}</div>
-          <div class="player-name">${roundLeaders.includes(player)?'<span class="leader-crown" title="目前局冠軍">👑</span> ':''}${player}${player===dealer?`<span class="dealer-seat-tag">${repeats>0?'莊・連'+repeats:'莊'}</span>`:''}</div>
+          <div class="player-wind">${getPlayerWind(player)}家${player===recorderPlayer?'<span class="recorder-tag">記錄者</span>':''}${won?`<span class="player-pick-tag win">${result==='詐胡'?'詐胡':result==='自摸'?'自摸':'胡牌'}</span>`:''}${lost?'<span class="player-pick-tag discard">放槍</span>':''}</div>
+          <div class="player-name">${interactive&&roundLeaders.includes(player)?'<span class="leader-crown" title="目前局冠軍">👑</span> ':''}${escapeHtml(player)}${player===dealer?`<span class="dealer-seat-tag">${repeats>0?'莊・連'+repeats:'莊'}</span>`:''}</div>
           <div class="current-money">${net>=0?'+':''}$${net.toLocaleString()}</div>
         </div>
       </div>`
   }).join('')
+}
+function renderLiveStats(){
+  const playerCardsHtml=gameSeatCardsHtml(P,true)
   const liveSeatTable=document.getElementById('playerStats')
   const scoringSeatTable=document.getElementById('seatPicker')
   if(liveSeatTable) liveSeatTable.innerHTML=playerCardsHtml
@@ -9817,13 +9824,31 @@ function filterSessionsByTime(sessions,filter){
   })
 }
 async function refreshCurrentRoom(){
-  if(!currentRoomId) return
-  const room=appData?.rooms?.find(r=>r.id===currentRoomId)
-  if(room?.pocketbase && pbAuth?.token){
-    try{ await v37LoadSharedRoomHistory(currentRoomId,true) }catch(e){ console.warn('V61：房間重新整理失敗',e) }
+  const roomId=currentRoomId
+  const button=document.getElementById('roomRefreshBtn')
+  if(!roomId||button.disabled)return
+  const room=appData?.rooms?.find(r=>r.id===roomId)
+  button.disabled=true
+  button.textContent='更新中…'
+  try{
+    if(room?.pocketbase&&pbAuth?.token){
+      try{await v37LoadSharedRoomHistory(roomId,true)}catch(e){console.warn('房間重新整理失敗',e)}
+    }
+    if(currentRoomId!==roomId)return
+    await syncCurrentRoomMembers()
+    if(currentRoomId===roomId&&currentVisibleSectionId()==='roomDashboard')renderRoomDashboard(false)
+  }finally{
+    button.disabled=false
+    button.textContent='↻ 更新房間'
   }
-  await syncCurrentRoomMembers()
-  renderRoomDashboard(false)
+}
+async function refreshRoomLiveList(){
+  const button=document.getElementById('roomLiveRefreshBtn')
+  if(button.disabled)return
+  button.disabled=true
+  button.textContent='更新中…'
+  try{await syncCurrentRoomLiveSession()}
+  finally{button.disabled=false;button.textContent='↻ 重新整理'}
 }
 function openRoom(id){
   if(id!==currentRoomId||v188RoomRenderedId!==id){
@@ -11067,16 +11092,38 @@ function projectionPickResult(value){
   const source=[...document.querySelectorAll('#game .game-entry-card [data-result]')].find(btn=>btn.dataset.result===value)
   if(source) pickResult(source,value)
 }
-const projectionPhoneMedia=window.matchMedia?.('(orientation:landscape) and (max-width:1000px) and (max-height:520px) and (pointer:coarse)')
+const projectionPhoneMedia=window.matchMedia('(orientation:landscape) and (max-width:1100px) and (max-height:600px) and (pointer:coarse)')
+function syncPhoneProjection(){
+  const game=document.getElementById('game')
+  const wasPhone=game.classList.contains('phone-projection')
+  const phone=projectionPhoneMedia.matches&&!game.classList.contains('hidden')
+  if(phone===wasPhone&&(!phone||game.classList.contains('projection-mode')))return
+  game.classList.toggle('phone-projection',phone)
+  game.classList.toggle('projection-mode',phone)
+  const status=game.querySelector('#recorderSyncStatus')
+  const seatsPanel=game.querySelector('.game-status-card')
+  if(phone)seatsPanel.append(status)
+  else{
+    seatsPanel.after(status)
+    document.querySelector('#projectionPhoneDetails[open]')?.close()
+  }
+  if(game.classList.contains('hidden'))return
+  if(liveViewerMode)renderViewerProjectionState()
+  else if(phone)syncProjectionScorePanel()
+  v33RenderGameClock()
+  v56RenderTicker()
+}
 function isProjectionPhoneRecorder(){
-  return !!projectionPhoneMedia?.matches&&!liveViewerMode&&document.querySelector('#game.projection-mode:not(.hidden)')!==null
+  return !liveViewerMode&&document.querySelector('#game.phone-projection:not(.hidden)')!==null
 }
 function openProjectionPatterns(){
   if(isProjectionPhoneRecorder())openProjectionPhoneDetails('patterns')
   else togglePatterns()
 }
 function openProjectionPhoneDetails(kind){
-  if(!isProjectionPhoneRecorder())return
+  if(kind==='cashflow'){
+    if(liveViewerMode||!document.querySelector('#game.projection-mode:not(.hidden)'))return
+  }else if(!isProjectionPhoneRecorder())return
   if(kind==='fraud'&&(result!=='詐胡'||!winner))return
   if(kind==='patterns'&&result!=='胡牌'&&result!=='自摸')return
   const dialog=document.getElementById('projectionPhoneDetails')
@@ -11097,9 +11144,6 @@ function refreshProjectionPhoneDetails(){
   content.replaceChildren(...Array.from(source.childNodes,node=>node.cloneNode(true)))
   if(focusIndex>=0)content.querySelectorAll('button')[focusIndex]?.focus({preventScroll:true})
 }
-projectionPhoneMedia?.addEventListener?.('change',()=>{
-  if(!projectionPhoneMedia.matches)document.querySelector('#projectionPhoneDetails[open]')?.close()
-})
 function syncProjectionScorePanel(){
   const panel=document.getElementById('projectionScorePanel'); if(!panel) return
   const undo=document.getElementById('projectionUndoHand')
@@ -11128,16 +11172,14 @@ function syncProjectionScorePanel(){
 
 function toggleProjectionMode(){
   const game=document.getElementById('game')
-  const btn=document.getElementById('projectionToggleBtn')
+  if(game.classList.contains('phone-projection'))return
+  const btn=document.querySelector('#projectionBottom button')
   const entering=!game.classList.contains('projection-mode')
   const viewerProjection=!!liveViewerMode
   game.classList.toggle('projection-mode',entering)
   if(!entering)document.querySelector('#projectionPhoneDetails[open]')?.close()
   if(entering) syncProjectionScorePanel()
-  if(viewerProjection){
-    const stats=document.getElementById('playerStats')
-    if(stats) stats.innerHTML=v32ViewerStatsHtml(entering)
-  }
+  if(viewerProjection)renderViewerProjectionState()
 
 
   if(btn){
@@ -11258,6 +11300,7 @@ async function syncCurrentRoomLiveSession(){
   }catch(e){ box.innerHTML='<div class="muted">目前無法讀取即時牌局。</div>' }
 }
 function v32ViewerStatsHtml(projected=document.getElementById('game')?.classList.contains('projection-mode')){
+  if(projected)return gameSeatCardsHtml(seats,false)
   const counts=Object.fromEntries(P.map(p=>[p,{win:0,self:0,discard:0}]))
   hands.forEach(h=>{
     if(h.result==='胡牌'&&counts[h.winner]) counts[h.winner].win++
@@ -11272,9 +11315,8 @@ function v32ViewerStatsHtml(projected=document.getElementById('game')?.classList
     const n=Number(balances[p]||0)
     const wind=winds[seatIndex]||''
     const pos=getTablePosition(p)
-    const water=projected?`<div aria-hidden="true" class="water ${n>=0?'high':'low'}" style="height:${getWaterHeight(n)}%"></div>`:''
-    const dealerTag=p===dealer?`<span class="viewer-dealer-tag">${projected&&repeats>0?'莊・連'+repeats:'莊'}</span>`:''
-    return `<div class="viewer-player-card pos-${pos} ${p===dealer?'dealer':''}">${water}<div class="viewer-player-top"><span class="viewer-player-name">${escapeHtml(wind)}家・${escapeHtml(p)} ${dealerTag}</span><span class="viewer-player-money" style="color:${n>=0?'#6caa8b':'#cf7f91'}">${n>=0?'+':''}$${n.toLocaleString()}</span></div><div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div></div>`
+    const dealerTag=p===dealer?'<span class="viewer-dealer-tag">莊</span>':''
+    return `<div class="viewer-player-card pos-${pos} ${p===dealer?'dealer':''}"><div class="viewer-player-top"><span class="viewer-player-name">${escapeHtml(wind)}家・${escapeHtml(p)} ${dealerTag}</span><span class="viewer-player-money" style="color:${n>=0?'#6caa8b':'#cf7f91'}">${n>=0?'+':''}$${n.toLocaleString()}</span></div><div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div></div>`
   }).join('')
 }
 function v187HandBalanceSnapshot(hand){
@@ -11359,21 +11401,28 @@ function v186RenderLiveHands(){
     jump.onclick=()=>{cur.scrollTop=0;clear()}
   }
 }
+function renderViewerProjectionState(){
+  const game=document.getElementById('game')
+  const projected=game.classList.contains('projection-mode')
+  document.getElementById('projectionUndoHand').disabled=true
+  const back=document.getElementById('liveViewerBackBtn')
+  if(back)back.style.display=projected?'none':'block'
+  const stats=document.getElementById('playerStats')
+  if(stats)stats.innerHTML=v32ViewerStatsHtml(projected)
+  const projection=document.getElementById('projectionBottom')
+  if(projection){
+    projection.style.display=projected?'none':'flex'
+    const btn=projection.querySelector('button')
+    if(btn)btn.textContent='📺 全螢幕投影'
+  }
+}
 function v32RenderViewerDashboard(){
-  const game=document.getElementById('game'); if(!game) return
-  // V91：觀看者進入投影後，4 秒一次的直播同步不能把 projection-mode 拔掉。
+  const game=document.getElementById('game');if(!game)return
   game.classList.add('live-viewer-mode')
   let back=document.getElementById('liveViewerBackBtn')
   if(!back){back=document.createElement('button');back.id='liveViewerBackBtn';back.className='live-viewer-back';back.textContent='← 返回房間';back.onclick=exitLiveViewer;game.prepend(back)}
-  back.style.display=game.classList.contains('projection-mode')?'none':'block'
-  const stats=document.getElementById('playerStats');if(stats) stats.innerHTML=v32ViewerStatsHtml()
   document.querySelectorAll('.game-entry-card,.game-history-card,.game-finish-btn').forEach(el=>el.style.display='none')
-  const projection=document.getElementById('projectionBottom')
-  if(projection){
-    projection.style.display=game.classList.contains('projection-mode')?'none':'flex'
-    const btn=projection.querySelector('button')
-    if(btn) btn.textContent='📺 全螢幕投影'
-  }
+  renderViewerProjectionState()
   v56RenderTicker()
   v186RenderLiveHands()
 }
@@ -12843,7 +12892,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V192'
+  const APP_VERSION='V194'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -13247,21 +13296,36 @@ completeRemoteSession=async function(reason='normal'){
   }
   return r
 }
+let roomLiveRequest=0
 syncCurrentRoomLiveSession=async function(){
   const box=document.getElementById('roomLiveSession')
-  if(!box||!currentRoomId||!pbAuth?.token)return
-  box.innerHTML='<div class="muted">讀取即時牌局中…</div>'
-  if(!await getCurrentRoomPlayerAccess(currentRoomId)){box.innerHTML='<div class="muted">只有這個房間的註冊會員可以觀看直播。</div>';return}
+  const roomId=currentRoomId,token=pbAuth?.token
+  if(!box||!roomId||!token)return
+  const request=++roomLiveRequest
+  const current=()=>roomId===currentRoomId&&token===pbAuth?.token&&request===roomLiveRequest
+  box.setAttribute('aria-busy','true')
   try{
-    const filter=encodeURIComponent(`room="${pbFilterValue(currentRoomId)}" && status="active"`)
+    const hasAccess=await getCurrentRoomPlayerAccess(roomId)
+    if(!current())return
+    if(!hasAccess){box.innerHTML='<div class="muted">只有這個房間的註冊會員可以觀看直播。</div>';return}
+    const filter=encodeURIComponent(`room="${pbFilterValue(roomId)}" && status="active"`)
     const data=await pbRequest(`/api/collections/game_sessions/records?perPage=50&sort=-updated&filter=${filter}`)
+    if(!current())return
     const completed=v115CompletedIds()
     const fresh=(data.items||[]).filter(x=>Array.isArray(x.players)&&x.players.length===4&&v32SessionIsFresh(x)&&!x.ended_at&&!completed.has(x.id))
     const active=v114DedupLiveSessions(fresh)
     if(!active.length){box.innerHTML='<div class="muted">目前沒有進行中的牌局。</div>';return}
     active.sort((a,b)=>String(a.created||'').localeCompare(String(b.created||'')))
-    box.innerHTML=`<div class="muted" style="margin-bottom:8px">目前 ${active.length} 桌進行中</div>`+active.map((ss,index)=>`<div class="notice ok" style="margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b>🟢 第 ${index+1} 桌</b><br>${escapeHtml(ss.round||'牌局')}・第 ${Number(ss.hand_number||1)} 把</div><button class="secondary" style="width:auto;padding:9px 13px;white-space:nowrap" onclick="openLiveSession('${ss.id}')">👀 觀看</button></div></div>`).join('')
-  }catch(e){box.innerHTML='<div class="muted">目前無法讀取即時牌局。</div>'}
+    box.innerHTML=`<div class="muted room-live-count">目前 ${active.length} 桌進行中</div>`+active.map((ss,index)=>`<div class="notice ok room-live-row"><div><b>🟢 第 ${index+1} 桌</b><br>${escapeHtml(ss.round||'牌局')}・第 ${Number(ss.hand_number||1)} 把</div><button type="button" class="primary room-live-watch" data-session="${escapeHtml(ss.id)}" onclick="openLiveSession(this.dataset.session)">觀看直播</button></div>`).join('')
+  }catch(e){
+    if(current()){
+      const status=box.querySelector('.room-live-count')
+      if(status)status.textContent='重新整理失敗，保留上次牌局清單'
+      else box.innerHTML='<div class="muted">目前無法讀取即時牌局。</div>'
+    }
+  }finally{
+    if(request===roomLiveRequest)box.removeAttribute('aria-busy')
+  }
 }
 
 
@@ -14036,7 +14100,19 @@ function v181RefreshLatestPoint(){
   const el=document.getElementById('projectionLatestHand');
   if(el) el.textContent=label;
   const phoneLatest=document.getElementById('projectionPhoneLatest');
-  if(phoneLatest)phoneLatest.textContent=last?`最新一筆：${[last.winner,last.result,last.result==='胡牌'||last.result==='自摸'?Number(last.tai||0)+' 台':''].filter(Boolean).join(' ')}`:'最新一筆：尚未記錄';
+  if(phoneLatest){
+    const outcome=[last?.winner,last?.result,last?.result==='胡牌'&&last.discarder?'放槍 '+last.discarder:'',
+      last?.result==='胡牌'||last?.result==='自摸'?Number(last.tai||0)+' 台':''].filter(Boolean).join('・');
+    const transfers=Object.entries(last?.changes||{}).filter(([,n])=>Number(n)).map(([name,n])=>name+' '+money(Number(n))).join('・');
+    const summary=last?[(last.round||''),outcome].filter(Boolean).join('｜'):'尚未記錄';
+    const key=summary+'|'+transfers;
+    if(phoneLatest.dataset.summary!==key){
+      phoneLatest.dataset.summary=key;
+      const title=document.createElement('b');title.textContent='上一把｜'+summary;
+      phoneLatest.replaceChildren(title);
+      if(transfers){const details=document.createElement('div');details.textContent=transfers;phoneLatest.append(details)}
+    }
+  }
   let live=document.getElementById('v181LiveLatestPoint');
   const host=document.querySelector('#game .game-status-card .live-head');
   if(host){
@@ -14588,57 +14664,109 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
 #projectionPhoneDetailsContent .pattern-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:8px}
 #projectionPhoneDetailsContent .pattern{font-size:16px}
 #projectionPhoneDetailsContent .fraud-victim{padding:6px 8px;margin:4px 0}
-@media (orientation:landscape) and (max-width:1000px) and (max-height:520px) and (pointer:coarse){
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode){
-    --phone-left:max(10px,env(safe-area-inset-left));--phone-right:max(10px,env(safe-area-inset-right));
-    --phone-top:max(6px,env(safe-area-inset-top));--phone-bottom:max(8px,env(safe-area-inset-bottom));
+#game .projection-toolbar{display:contents}
+@media (max-width:1100px) and (pointer:coarse){
+  html body #game:not(.projection-mode) #projectionBottom{display:none!important}
+}
+@media (orientation:landscape){
+  html body #game.projection-mode:not(.hidden):has(.projection-toolbar){
+    --wide-left:max(8px,env(safe-area-inset-left));--wide-right:max(8px,env(safe-area-inset-right));
+    --wide-top:max(5px,env(safe-area-inset-top));--wide-bottom:max(7px,env(safe-area-inset-bottom));
+    --wide-body-top:calc(var(--wide-top) + 82px);
+    --wide-seat-width:42%;
     background:#282038!important;
   }
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) :is(#gameTimeBar,#liveTickerWrap,.game-cashflow-card,.game-status-card>.live-head){display:none!important}
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionPhoneHeader{
-    position:absolute;top:var(--phone-top);left:var(--phone-left);right:calc(var(--phone-right) + 112px);height:44px;
-    display:flex;align-items:center;gap:8px;color:#fff;font-size:16px;font-weight:800;white-space:nowrap;min-width:0;
+  #game.projection-mode .projection-toolbar{
+    position:absolute;inset:var(--wide-top) var(--wide-right) auto var(--wide-left);
+    display:flex;align-items:center;gap:8px;height:44px;z-index:230;
   }
-  #projectionPhoneRound,#projectionPhoneDealer{background:#453555;border:1px solid #634e76;border-radius:11px;padding:6px 9px}
-  #projectionPhoneDealer{min-width:0;overflow:hidden;text-overflow:ellipsis}
-  #game #projectionPhoneCashflowButton{
-    margin-left:auto;flex:0 0 112px;min-height:44px;padding:4px 9px;border:1px solid #a8d1c4;border-radius:12px;
-    background:#d9f2e9;color:#274c42;font-size:16px;font-weight:850;white-space:nowrap;touch-action:manipulation;
+  html body #game.projection-mode:not(.hidden) #projectionPhoneHeader{
+    order:0;display:flex;align-items:center;gap:6px;min-width:0;
+    color:#fff;font-size:clamp(12px,1.6vw,18px);font-weight:800;white-space:nowrap;
   }
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #projectionExitBtn{
-    top:var(--phone-top)!important;right:var(--phone-right)!important;width:104px!important;min-width:104px!important;
-    height:44px!important;min-height:44px!important;font-size:15px!important;border-radius:12px!important;
+  #projectionPhoneRound,#projectionPhoneDealer{background:#453555;border:1px solid #634e76;border-radius:10px;padding:5px 7px}
+  #projectionPhoneDealer{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  html body #game.projection-mode:not(.hidden) #gameTimeBar{
+    order:1;position:static!important;transform:none!important;max-width:none!important;
+    width:auto!important;height:auto!important;flex:0 0 auto;margin:0 0 0 auto!important;
+    gap:4px!important;align-items:center;
   }
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) :is(.game-status-card,.projection-score-panel){
-    top:calc(var(--phone-top) + 49px)!important;bottom:var(--phone-bottom)!important;height:auto!important;
+  html body #game.projection-mode:not(.hidden) #gameTimeBar .game-time-chip{
+    font-size:clamp(12px,1.3vw,17px)!important;font-variant-numeric:tabular-nums;
+  }
+  #game.projection-mode #projectionPhoneCashflowButton{
+    min-height:44px;border:1px solid #a8d1c4;border-radius:11px;padding:4px 8px;
+    background:#d9f2e9;color:#274c42;font-weight:850;white-space:nowrap;touch-action:manipulation;
+  }
+  #game.live-viewer-mode #projectionPhoneCashflowButton,
+  html body #game.projection-mode.phone-projection:not(.hidden) #projectionExitBtn{display:none!important}
+  html body #game.projection-mode:not(.hidden) #projectionExitBtn{
+    position:static!important;order:2;flex:0 0 auto;height:44px!important;min-height:44px!important;
+  }
+  html body #game.projection-mode:not(.hidden) #liveTickerWrap{
+    display:flex!important;top:calc(var(--wide-top) + 47px)!important;
+    left:var(--wide-left)!important;right:var(--wide-right)!important;
+    height:30px!important;min-height:30px!important;
+  }
+  html body #game.projection-mode:not(.hidden):has(.projection-toolbar) :is(.game-status-card,.projection-score-panel,.game-cashflow-card){
+    top:var(--wide-body-top)!important;bottom:var(--wide-bottom)!important;height:auto!important;
     width:auto!important;max-height:none!important;border-radius:16px!important;box-sizing:border-box!important;
+    padding:8px!important;min-width:0!important;overflow:auto!important;overscroll-behavior:contain!important;
   }
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .game-status-card{
-    left:var(--phone-left)!important;right:calc(60% + 5px)!important;padding:8px!important;gap:6px!important;
-    background:#fff8f4!important;border:1px solid #eadbf0!important;box-shadow:none!important;overflow:auto!important;
+  html body #game.projection-mode:not(.hidden):has(.projection-toolbar) .game-status-card{
+    left:var(--wide-left)!important;right:calc(100% - var(--wide-seat-width) + 4px)!important;
+    gap:6px!important;background:#fff8f4!important;box-shadow:none!important;
   }
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .game-status-card>#playerStats{
-    flex:1 1 auto;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-    grid-template-rows:repeat(3,minmax(52px,1fr))!important;
+  html body #game.projection-mode:not(.hidden):has(.projection-toolbar) .game-status-card>.live-head{display:none!important}
+  html body #game.projection-mode:not(.hidden):has(.projection-toolbar) :is(.projection-score-panel,.game-cashflow-card){
+    left:calc(var(--wide-seat-width) + 4px)!important;right:var(--wide-right)!important;
+  }
+  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .game-cashflow-card,
+  html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card #projectionLatestHand{display:none!important}
+  html body #game.projection-mode:not(.hidden):has(.projection-toolbar) .game-status-card>#playerStats{
+    display:grid!important;flex:1 1 auto!important;min-height:0!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-template-rows:repeat(3,minmax(42px,1fr))!important;
     grid-template-areas:". top top ." "left left right right" ". bottom bottom ."!important;gap:5px!important;
   }
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .player-card{
-    min-height:52px!important;height:auto!important;width:100%!important;align-self:stretch!important;max-height:none!important;
-    padding:3px!important;border-radius:11px!important;touch-action:manipulation;
+  html body #game.projection-mode:not(.hidden) #playerStats > :is(.player-card,.viewer-player-card){
+    min-height:42px!important;height:auto!important;width:100%!important;align-self:stretch!important;max-height:none!important;
+    padding:3px!important;border-radius:11px!important;
   }
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .player-card.dealer-seat{border:2px solid #c65372!important}
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .player-name{
-    font-size:clamp(15px,2.2vw,20px)!important;line-height:1.05!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  html body #game.projection-mode:not(.hidden) #playerStats :is(.dealer-seat,.viewer-player-card.dealer){border:2px solid #c65372!important}
+  html body #game.projection-mode:not(.hidden) #playerStats :is(.player-name,.viewer-player-name){
+    font-size:clamp(14px,2.1vw,25px)!important;line-height:1.08!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .current-money{
-    font-size:clamp(16px,2.35vw,22px)!important;line-height:1.05!important;letter-spacing:-.02em;
+  html body #game.projection-mode:not(.hidden) #playerStats :is(.current-money,.viewer-player-money){
+    font-size:clamp(16px,2.2vw,29px)!important;line-height:1.05!important;letter-spacing:-.02em;
   }
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #playerStats .player-wind{font-size:11px!important;line-height:1!important}
-  #game #playerStats .player-wind .player-pick-tag{margin-left:2px}
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-phone-foot{
-    display:flex;align-items:center;gap:6px;flex:0 0 auto;min-width:0;
+  html body #game.projection-mode:not(.hidden) #playerStats :is(.player-wind,.viewer-player-meta){font-size:clamp(10px,1.1vw,15px)!important}
+  html body #game.projection-mode:not(.hidden) .projection-phone-foot{
+    display:block;flex:0 0 auto;margin-top:auto;max-height:35%;overflow:auto;
+    padding:5px 7px;background:#fff0dd;border-radius:9px;
   }
-  #projectionPhoneLatest{flex:1;min-width:0;color:#573c5f;font-size:14px;line-height:1.22;font-weight:760;overflow-wrap:anywhere}
+  #projectionPhoneLatest{color:#563847;font-size:clamp(11px,1.25vw,17px);line-height:1.24;overflow-wrap:anywhere}
+  #projectionPhoneLatest>div{margin-top:3px}
+  html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card h2{
+    font-size:clamp(15px,1.7vw,23px)!important;
+  }
+  html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card .cashflow-scroll{overflow-x:auto}
+  html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card .cashflow-table{table-layout:auto!important}
+  html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card .cashflow-table :is(th,td){
+    height:clamp(23px,6.4vh,60px)!important;font-size:clamp(12px,1.5vw,22px)!important;
+    padding:3px 2px!important;font-variant-numeric:tabular-nums;max-width:none!important;
+  }
+  html body #game.live-viewer-mode.projection-mode:not(.hidden) .game-cashflow-card td{white-space:nowrap!important}
+}
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) and (pointer:coarse){
+  html body #game.projection-mode.phone-projection:not(.hidden){
+    --wide-body-top:calc(var(--wide-top) + 71px);
+  }
+  html body #game.phone-projection:not(.hidden) #gameTimeBar #gameStartTime{display:none}
+  html body #game.phone-projection:not(.hidden) #liveTickerWrap{
+    top:calc(var(--wide-top) + 44px)!important;height:24px!important;min-height:24px!important;
+  }
+  #game.phone-projection #projectionPhoneDealer{max-width:126px}
   #game #projectionPhoneFraud>button{
     min-height:44px;border:1px solid #dac8ea;border-radius:11px;padding:4px 9px;background:#f0e7fa;color:#4b3465;
     white-space:nowrap;font-size:15px;font-weight:800;touch-action:manipulation;
@@ -14646,7 +14774,7 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
   #game #projectionPhoneFraud>button:disabled{opacity:.55}
   html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-score-panel{
     display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:44px 44px 44px minmax(28px,1fr) 46px;
-    left:calc(40% + 5px)!important;right:var(--phone-right)!important;background:#f5edf9!important;
+    background:#f5edf9!important;
     border:1px solid #dfcce8!important;padding:6px!important;gap:4px 6px!important;overflow:auto!important;
   }
   html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-score-panel:has(#projectionTaiRow.hidden){
@@ -14697,11 +14825,43 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
     height:46px!important;min-height:46px!important;background:#52406f!important;font-size:18px!important;
   }
   html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-undo-hand{min-height:44px;font-size:15px}
-  html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) #recorderSyncStatus:not([hidden]){
-    bottom:auto;top:var(--phone-top);right:calc(var(--phone-right) + 230px);width:auto;max-width:33vw;padding:3px 6px;font-size:13px;
+  html body #game.phone-projection:not(.live-viewer-mode) #recorderSyncStatus:not([hidden]){
+    position:static;width:auto;box-shadow:none;flex:none;padding:3px 6px;font-size:12px;
   }
-  #game:has(#recorderSyncStatus:not([hidden])) #projectionPhoneDealer{visibility:hidden}
   #game #recorderSyncStatus button:not([hidden]){min-height:36px}
+}
+@media (orientation:landscape) and (max-width:690px){
+  #game.projection-mode #projectionPhoneDealer{display:none}
+}
+</style>
+<script>
+const showBeforePhoneProjection=show
+show=function(id){
+  const result=showBeforePhoneProjection.apply(this,arguments)
+  syncPhoneProjection()
+  return result
+}
+projectionPhoneMedia.addEventListener('change',syncPhoneProjection)
+syncPhoneProjection()
+</script>
+<style>
+#roomDashboard :is(#roomRefreshBtn,#roomLiveRefreshBtn,.room-live-watch){
+  min-height:48px;font-size:15px;font-weight:850;touch-action:manipulation;
+  border-radius:12px;white-space:nowrap;padding:8px 12px;
+}
+#roomDashboard #roomRefreshBtn{grid-column:1/-1;grid-row:1;width:100%;color:#382952;background:#e6dcf3}
+#roomDashboard .room-dashboard-actions button[onclick="show('home')"]{grid-column:1;grid-row:2}
+#roomDashboard #roomLiveRefreshBtn{width:auto;min-width:107px;color:#3d3155;background:#ece3f8}
+#roomDashboard .room-live-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(111px,auto);align-items:center;
+  gap:12px;margin:8px 0 0;padding:9px 10px;
+}
+#roomDashboard .room-live-watch{width:100%;color:#244c44;background:#ccece1}
+#roomDashboard :is(#roomRefreshBtn,#roomLiveRefreshBtn):disabled{opacity:.65;cursor:wait}
+#roomDashboard .room-live-count{margin:8px 0}
+@media(max-width:360px){
+  #roomDashboard .room-dashboard-header{display:grid;grid-template-columns:minmax(0,1fr)}
+  #roomDashboard .room-dashboard-actions{justify-content:stretch;grid-template-columns:minmax(0,1fr) auto}
 }
 </style>
 </body>

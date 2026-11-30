@@ -7,6 +7,16 @@ if(process.env.CI)assert(existsSync(webkit.executablePath()),'CI must run the iP
 const html = readFileSync(process.argv[2] || 'index.html','utf8');
 const url = 'http://mahjong.test/';
 
+async function setProjection(page,viewport,enter){
+  const auto=viewport.width>viewport.height&&await page.evaluate(()=>matchMedia('(pointer:coarse)').matches)
+  if(auto){
+    await page.setViewportSize(enter?viewport:{width:viewport.height,height:viewport.width})
+    await page.waitForFunction(wide=>document.querySelector('#game').classList.contains('phone-projection')===wide,enter)
+  }else await page.evaluate(wide=>{
+    if(document.querySelector('#game').classList.contains('projection-mode')!==wide)toggleProjectionMode()
+  },enter)
+}
+
 async function check(browser,viewport,iphone) {
   const context = await browser.newContext({...(iphone ? devices['iPhone 13'] : {}),viewport,serviceWorkers:'block'});
   try {
@@ -20,8 +30,9 @@ async function check(browser,viewport,iphone) {
       dealerSeatIndex=2;repeats=1;selectedStake='100/20';currentRule=stakeRules[selectedStake];
       balances={阿浩:80,學姐:-360,飛帆:620,麻俠:-340};
       hands=[{result:'自摸',winner:'飛帆',dealer:'飛帆',repeats:0,tai:7,round:'東2',patterns:[],changes:{阿浩:-240,學姐:-240,飛帆:720,麻俠:-240}}];
-      liveViewerMode=false;show('game');renderGame();document.documentElement.requestFullscreen=undefined;toggleProjectionMode();
+      liveViewerMode=false;show('game');renderGame();document.documentElement.requestFullscreen=undefined;
     });
+    await setProjection(page,viewport,true);
     const click=(selector)=>page.locator(selector)[iphone?'tap':'click']();
     const preview=page.locator('#projectionCalcPreview');
     const tai=page.locator('#projectionTaiValue');
@@ -69,28 +80,23 @@ async function check(browser,viewport,iphone) {
 
     const phone=await page.evaluate(()=>isProjectionPhoneRecorder());
     const placement=await page.evaluate(()=>{
-      const matrix=document.querySelector('#cashflowMatrix'), last=document.querySelector('#projectionLatestHand');
+      const last=document.querySelector('#projectionLatestHand');
       const save=document.querySelector('.projection-save-hand'), panel=document.querySelector('#projectionScorePanel');
-      return {underMatrix:matrix.nextElementSibling===last && last.getBoundingClientRect().y>=matrix.getBoundingClientRect().bottom,
+      return {
         latest:last.textContent, saveInside:save.getBoundingClientRect().bottom<=panel.getBoundingClientRect().bottom+1};
     });
-    assert.ok((phone||placement.underMatrix) && placement.saveInside,JSON.stringify(placement));
+    assert.ok(placement.saveInside,JSON.stringify(placement));
     assert.equal(await page.locator('#v181LiveLatestPoint').isVisible(),false);
-    const shell=await page.locator('#projectionScorePanel').evaluate(el=>({border:getComputedStyle(el).borderWidth,shadow:getComputedStyle(el).boxShadow}));
-    if(phone){
-      assert.equal(await page.locator('#gameTimeBar').isVisible(),false);
-      assert.equal(await page.locator('#liveTickerWrap').isVisible(),false);
-      assert.match(await page.locator('#projectionPhoneLatest').textContent(),/飛帆 自摸 7 台/);
-    }else{
-      assert.deepEqual(shell,{border:'0px',shadow:'none'});
-      const [clock,ticker]=await Promise.all([page.locator('#gameTimeBar').boundingBox(),page.locator('#liveTickerWrap').boundingBox()]);
-      assert.ok(clock.x+clock.width<=ticker.x||clock.y+clock.height<=ticker.y,JSON.stringify({clock,ticker}));
-    }
+    assert.equal(await page.locator('#gameTimeBar').isVisible(),true);
+    assert.equal(await page.locator('#liveTickerWrap').isVisible(),true);
+    const [clock,ticker]=await Promise.all([page.locator('#gameTimeBar').boundingBox(),page.locator('#liveTickerWrap').boundingBox()]);
+    assert.ok(clock.x+clock.width<=ticker.x||clock.y+clock.height<=ticker.y,JSON.stringify({clock,ticker}));
+    if(phone)assert.match(await page.locator('#projectionPhoneLatest').textContent(),/上一把.*飛帆・自摸・7 台/);
     assert.match(placement.latest,/最新一筆：飛帆 自摸 7台.*（12）/);
 
     await click('#projectionScorePanel [data-proj-result="流局"]');
     assert.equal(await page.locator('#projectionTaiRow').isVisible(),false);
-    await page.evaluate(()=>toggleProjectionMode());
+    await setProjection(page,viewport,false);
     assert.equal(await page.locator('.game-cashflow-card #projectionLatestHand').count(),1);
     assert.equal(await page.locator('#projectionLatestHand').isVisible(),false);
     assert.deepEqual(errors,[]);
@@ -117,8 +123,9 @@ async function checkUndo(browser,viewport,iphone) {
       liveViewerMode=false;show('game');renderGame();document.documentElement.requestFullscreen=undefined;
     });
     if(viewport.height>viewport.width) assert.ok(await normalUndo.isVisible());
+    await setProjection(page,viewport,false);
     assert.equal(await undo.isVisible(),false);
-    await page.evaluate(()=>toggleProjectionMode());
+    await setProjection(page,viewport,true);
     assert.ok(await undo.isVisible());
     assert.ok(await undo.isDisabled());
     assert.equal(await normalUndo.isVisible(),false);
@@ -132,10 +139,9 @@ async function checkUndo(browser,viewport,iphone) {
         const seats=document.querySelector('.game-status-card'), panel=document.querySelector('#projectionScorePanel');
         const a=seats.getBoundingClientRect(),b=panel.getBoundingClientRect();
         const cash=document.querySelector('#projectionPhoneCashflowButton').getBoundingClientRect();
-        const exit=document.querySelector('#projectionExitBtn').getBoundingClientRect();
-        const controls=[...document.querySelectorAll('#projectionExitBtn,#projectionPhoneCashflowButton,#projectionScorePanel button:not(#projectionPhoneFraud button),#playerStats .player-card')]
+        const controls=[...document.querySelectorAll('#projectionPhoneCashflowButton,#projectionScorePanel button:not(#projectionPhoneFraud button),#playerStats .player-card')]
           .map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {text:e.textContent.trim().slice(0,16),height:e.offsetHeight,width:e.offsetWidth,reachable:e.contains(hit),inside:r.bottom<=innerHeight+1&&r.right<=innerWidth+1};});
-        return {fits:a.right<=b.left&&b.width>a.width,headerCash:cash.bottom<=a.top&&cash.right<=exit.left&&Math.abs(cash.top-exit.top)<=1,scroll:panel.scrollHeight-panel.clientHeight,controls};
+        return {fits:a.right<=b.left&&b.width>a.width,headerCash:cash.bottom<=a.top&&cash.right<=innerWidth,scroll:panel.scrollHeight-panel.clientHeight,controls};
       });
       assert.ok(placement.fits&&placement.headerCash&&placement.scroll<=1,JSON.stringify(placement));
       assert.ok(placement.controls.every(c=>c.height>=44&&c.width>=44&&c.reachable&&c.inside),JSON.stringify(placement));
@@ -155,7 +161,7 @@ async function checkUndo(browser,viewport,iphone) {
     assert.match(firstLatest,/學姐 自摸 2台/);
     assert.ok(await undo.isEnabled());
     if(await page.evaluate(()=>isProjectionPhoneRecorder())){
-      assert.match(await page.locator('#projectionPhoneLatest').textContent(),/學姐 自摸 2 台/);
+      assert.match(await page.locator('#projectionPhoneLatest').textContent(),/學姐・自摸・2 台/);
       const matrixText=await page.locator('#cashflowMatrix').textContent();
       await click('#projectionPhoneCashflowButton');
       const details=page.locator('#projectionPhoneDetails');
@@ -221,7 +227,7 @@ async function checkUndo(browser,viewport,iphone) {
       assert.match(await page.locator('#projectionPhoneDetails').textContent(),/2 台/);
       await click('.projection-phone-dialog-bar button');
     }
-    await page.evaluate(()=>toggleProjectionMode());
+    await setProjection(page,viewport,false);
     if(viewport.height>viewport.width){
       await click('.game-history-card .undo-btn');
       assert.deepEqual(await inspect(),before);
@@ -229,8 +235,9 @@ async function checkUndo(browser,viewport,iphone) {
     }
 
     await page.evaluate(()=>{
-      liveViewerMode=true;v32RenderViewerDashboard();toggleProjectionMode();
+      liveViewerMode=true;v32RenderViewerDashboard();
     });
+    await setProjection(page,viewport,true);
     assert.equal((await inspect()).count,1);
     assert.equal(await undo.isVisible(),false);
     assert.equal(await page.locator('#projectionPhoneCashflowButton').isVisible(),false);
