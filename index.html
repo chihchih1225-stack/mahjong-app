@@ -7,11 +7,9 @@
 .studio{background:#eee9f8;border-color:#ded5ef}.portrait{border-color:#fffbff;box-shadow:0 3px 0 #d2c9de}.picks button{background:#f8f5fb;border-color:#e0d9e8}.picks button[aria-pressed=true]{background:#e1f1ec;border-color:#5a8d82}.tabs button{background:#f4f0f8}.tabs button[aria-pressed=true],#save{background:#655779;color:white}
 </style><main><header><span class="tile">發</span>誰與爭鋒</header><h1>我的牌桌頭像</h1><section class="studio" aria-label="造型預覽"><canvas class="portrait" width="360" height="360" aria-label="大頭像"></canvas><div class="seat"><canvas width="120" height="120" aria-hidden="true"></canvas><b>我</b><span>牌桌預覽</span></div></section><div class="options"></div><button id="save">儲存到這台裝置</button><p id="msg" role="status"></p></main>
 <script>
-const categories=['角色','髮型','表情','服裝','背景','膚色','髮色']
+const categories=[[0,'角色'],[1,'髮型'],[2,'表情'],[4,'背景'],[5,'膚色'],[6,'髮色']]
 const haircuts=[['側分短髮','齊瀏海','丸子頭','波浪長髮','長直髮','雙麻花辮','高馬尾','法式鮑伯','半綁長髮'],['俐落平頭','中分短髮','自然捲','油頭','鳳梨沖天頭','香菇頭','層次狼尾','後梳油頭','極短寸頭']]
-const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉','超開心','超難過','超生氣'],['象牙白緞衫','海軍藍西裝','燕麥交疊針織','水洗丹寧外套','黑金雙排扣','陶紅亞麻襯衫','鼠尾草針織衫','珍奶下班了','紅中戴墨鏡','荷包蛋放空中'],['薰衣草','薄荷綠','奶油白','蜜桃粉','晴空藍','杏仁奶茶','玉石青','晚霞橘','午夜藍','彩紙派對','莓果格紋','海鹽泡泡','星光夜空','麻將樂園'],['白皙','小麥','古銅','暖象牙','蜜桃','蜂蜜','焦糖','深棕','深可可'],['自然棕','柔黑','栗紅','奶茶金','霧紫','灰棕','銀灰','莓果粉','霧藍']]
-const menswear=['炭灰大學T','靛藍牛仔外套','燕麥麻花衫','學院棒球外套','橄欖工裝襯衫','黑色騎士夾克','藍條紋襯衫','琥珀登山外套','水豚牌咖T','暗槓刺繡衫']
-const animalWear=['原本毛色','草莓蝴蝶結','蘇打領巾','蜂蜜雨披','苔綠圍脖','雲朵圍兜','芋泥蝴蝶結','西瓜領巾','星星披風','橘子圍脖']
+const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉','超開心','超難過','超生氣'],null,['薰衣草','薄荷綠','奶油白','蜜桃粉','晴空藍','杏仁奶茶','玉石青','晚霞橘','午夜藍','彩紙派對','莓果格紋','海鹽泡泡','星光夜空','麻將樂園'],['白皙','小麥','古銅','暖象牙','蜜桃','蜂蜜','焦糖','深棕','深可可'],['自然棕','柔黑','栗紅','奶茶金','霧紫','灰棕','銀灰','莓果粉','霧藍']]
 const backdrops=[
  ['#f1e6ff','#cfb6ec'],['#ecfff6','#a9d9c5'],['#fffdf4','#eedcb0'],
  ['#fff1f3','#ecb6c6'],['#effaff','#a9cdec'],['#fbf1e9','#d7b39c'],
@@ -52,14 +50,16 @@ if(embedded){
    }
  }catch{}
 }
+// Keep the old preset format readable without applying its wardrobe slot.
+look[3]=0
 const save=document.querySelector('#save')
 save.disabled=true
 const clamp=v=>Math.max(0,Math.min(1,v))
-function cacheLayers(id,layers){
+function cacheTile(id,tile){
  if(faces.size>=64)faces.delete(faces.keys().next().value)
- faces.set(id,layers)
+ faces.set(id,tile)
 }
-function portraitLayers(role,hair,expression,skin,hairColor){
+function portraitTile(role,hair,expression,skin,hairColor){
  const baseExpression=expression<6?expression:[1,5,4][expression-6]
  const id=[role,hair,baseExpression,skin,hairColor].join('-')
  if(faces.has(id))return faces.get(id)
@@ -67,15 +67,12 @@ function portraitLayers(role,hair,expression,skin,hairColor){
  const animal=role>=2
  const addedHair=role===0&&hair>=7?hair-7:role===1&&hair>=6?hair-4:-1
  const extraRow=role===0&&hair>=4?hair-4:role===1&&hair>=4?hair-1:-1
- const atlas=addedHair>=0?7:extraRow>=0?4:role<2?role:role<5?2:3
+ const atlas=addedHair>=0?5:extraRow>=0?4:role<2?role:role<5?2:3
  const sheet=sheets[atlas],row=addedHair>=0?addedHair:extraRow>=0?extraRow:animal?(role<5?role-2:role-5):hair
- const c=tile.getContext('2d'),w=sheet.width/6,h=sheet.height/[4,4,3,4,5,0,0,5][atlas]
+ const c=tile.getContext('2d'),w=sheet.width/6,h=sheet.height/[4,4,3,4,5,5][atlas]
  // Inset source rectangles to prevent neighboring hair or garments bleeding through at tile edges.
  c.drawImage(sheet,baseExpression*w+1,row*h+1,w-2,h-2,0,0,256,256)
- const mask=document.createElement('canvas');mask.width=mask.height=256
- const mc=mask.getContext('2d'),pixels=c.getImageData(0,0,256,256),d=pixels.data
- const matte=mc.createImageData(256,256)
- let neckline=256
+ const pixels=c.getImageData(0,0,256,256),d=pixels.data
  // Sample the source studio backdrop above the shoulders on each side.
  const samples=[]
  for(const x of [5,250])for(const y of [30,65,100,140]){
@@ -88,17 +85,9 @@ function portraitLayers(role,hair,expression,skin,hairColor){
 
  for(let i=0;i<d.length;i+=4){
    const r=d[i],g=d[i+1],b=d[i+2],y=Math.floor(i/1024)
-   if(!animal&&y>137&&g>r+2&&b>r+4){
-     // Preserve the original neck, shoulder and hair contour from the same render.
-     // Only the teal fabric is recolored, with its own folds and shadow retained.
-     const m=matte.data,light=.22*r+.56*g+.22*b
-     const coverage=clamp((g-r-2)/24)
-     m[i]=m[i+1]=m[i+2]=light;m[i+3]=Math.round(coverage*255)
-     if(coverage>.68&&Math.abs((i/4)%256-128)<=5)neckline=Math.min(neckline,y)
-     d[i]=r+(light-r)*coverage
-     d[i+1]=g+(light-g)*coverage
-     d[i+2]=b+(light-b)*coverage
-   }else if(!animal){
+   // Keep the illustrated garment in its original color when tinting skin or hair.
+   const baseClothing=y>137&&g>r+2&&b>r+4
+   if(!animal&&!baseClothing){
      // A broad continuous warm-color ramp keeps cheeks, highlights and neck the same tone.
      const tone=clamp((r-b+5)/26)*clamp((r-g+6)/18)
      for(let ch=0;ch<3;ch++)d[i+ch]*=1-shade[ch]*tone
@@ -127,14 +116,9 @@ function portraitLayers(role,hair,expression,skin,hairColor){
    const edge=Math.min(opacity[i-1],opacity[i+1],opacity[i-256],opacity[i+256])
    d[i*4+3]=Math.round(.25*a+.75*edge)
  }
- c.putImageData(pixels,0,0);mc.putImageData(matte,0,0)
- if(animal){
-   const layers={tile}
-   cacheLayers(id,layers)
-   return layers
- }
- const layers={tile:frameBust(tile),mask:frameBust(mask),neckline:bustY(neckline)}
- cacheLayers(id,layers);return layers
+ c.putImageData(pixels,0,0)
+ const portrait=animal?tile:frameBust(tile)
+ cacheTile(id,portrait);return portrait
 }
 
 // Reframe the bust without cutting the hair or changing the eye/face proportions.
@@ -180,54 +164,12 @@ function frameBust(source){
  return framed
 }
 
-const garment=document.createElement('canvas');garment.width=garment.height=256
-function fabricTile(role,outfit){
- const fabric=sheets[role===1?6:5],w=fabric.width/2,h=fabric.height/5
- return [fabric,(outfit%2)*w+1,Math.floor(outfit/2)*h+1,w-2,h-2]
-}
-// The samples are cropped at different distances from the neck. These baselines
-// keep closures and neckbands at the neck even when an expression moves the chin.
-const collarOffsets=[
- [13,18,15,13,13,17,15,10,10,10],
- [12,16,14,14,18,17,17,8,6,6]
-]
-function drawOutfit(c,mask,neckline,role,outfit){
- const g=garment.getContext('2d')
- g.clearRect(0,0,256,256)
- const [fabric,sx,sy,sw,sh]=fabricTile(role,outfit)
- if(neckline>=256)return
- const top=Math.min(206,neckline-collarOffsets[role][outfit])
- // Scale uniformly. The old whole-photo-to-shoulder-band map flattened buttons,
- // zips and lapels and stretched the garment from shoulder to shoulder.
- const width=256, height=width*sh/sw
- g.drawImage(fabric,sx,sy,sw,1,0,0,width,top+.5)
- g.drawImage(fabric,sx,sy,sw,sh,0,top,width,height)
- if(top+height<256)g.drawImage(fabric,sx,sy+sh-1,sw,1,0,top+height,width,256-top-height)
- // Use the bust's own shading, rather than forcing the studio photo's lighting.
- g.globalCompositeOperation='soft-light';g.globalAlpha=.40
- g.drawImage(mask,0,0);g.globalAlpha=1
- g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0)
- g.globalCompositeOperation='source-over'
- c.drawImage(garment,0,0,100,100)
-}
-// Each full-body atlas uses one measured collar position per species.
-const animalCollars=[
- [50,64,27],[50,63,26],[50,65,24],[50,65,25],
- [50,65,26],[50,66,24],[50,65,29]
-]
 // Adjust the crop for the different ear, comb and muzzle heights.
 const animalCrops=[
  {size:124,y:-4},{size:125,y:-3},{size:135,y:-7},
  {size:127,y:-4},{size:124,y:-2},{size:121,y:-2},{size:132,y:-6}
 ]
-function drawAnimalWear(c,role,outfit,offsetX,offsetY,size){
- if(!outfit)return
- const i=outfit-1,[x,y,width]=animalCollars[role-2]
- const scale=size/92
- const left=offsetX+(x-width/2-4)*scale
- const top=offsetY+(y-7-4)*scale
- c.drawImage(sheets[8],(i%3)*240,Math.floor(i/3)*180,240,180,left,top,width*scale,width*.75*scale)
-}
+
 function star(ctx,x,y,r){
  ctx.beginPath()
  for(let i=0;i<8;i++){
@@ -294,18 +236,16 @@ function paintExtremeExpression(c,expression){
  c.restore()
 }
 function paint(canvas,state){
- const [role,hair,expression,outfit,background,skin,hairColor]=state
+ const [role,hair,expression,,background,skin,hairColor]=state
  const c=canvas.getContext('2d')
  c.setTransform(canvas.width/100,0,0,canvas.height/100,0,0)
  paintBackdrop(c,background)
- const {tile,mask,neckline}=portraitLayers(role,role<2?hair:0,expression,role<2?skin:0,role<2?hairColor:0)
+ const tile=portraitTile(role,role<2?hair:0,expression,role<2?skin:0,role<2?hairColor:0)
  if(role>=2){
    const {size,y}=animalCrops[role-2],x=(100-size)/2
    c.drawImage(tile,x,y,size,size)
-   drawAnimalWear(c,role,outfit,x,y,size)
  }else{
    c.drawImage(tile,0,0,100,100)
-   drawOutfit(c,mask,neckline,role,outfit)
  }
  if(expression>=6)paintExtremeExpression(c,expression)
 }
@@ -313,23 +253,21 @@ const tabs=document.createElement('div'),picks=document.createElement('div');tab
 document.querySelector('.options').append(tabs,picks)
 function render(){
  document.querySelectorAll('.studio canvas').forEach(el=>paint(el,look))
- tabs.querySelectorAll('button').forEach((el,i)=>{el.hidden=look[0]>=2&&[1,5,6].includes(i);el.setAttribute('aria-pressed',String(i===active))})
+ tabs.querySelectorAll('button').forEach(el=>{const i=Number(el.dataset.slot);el.hidden=look[0]>=2&&[1,5,6].includes(i);el.setAttribute('aria-pressed',String(i===active))})
  picks.replaceChildren()
- const wardrobe=look[0]===0?labels[3]:look[0]===1?menswear:animalWear
- const options=active===1?haircuts[look[0]]:active===3?wardrobe:labels[active]
+ const options=active===1?haircuts[look[0]]:labels[active]
  options.forEach((name,i)=>{
    const button=document.createElement('button'),thumb=document.createElement('canvas'),option=[...look]
    option[active]=i;thumb.width=thumb.height=96;thumb.setAttribute('aria-hidden','true');
-   if(active===3&&look[0]<2){thumb.width=144;thumb.height=72;thumb.style.width='100%';thumb.getContext('2d').drawImage(...fabricTile(look[0],i),0,0,144,72)}
-   else paint(thumb,option)
+   paint(thumb,option)
    button.append(thumb,name);button.setAttribute('aria-pressed',String(look[active]===i))
    button.onclick=()=>{look[active]=i;statusLine.textContent='';render();picks.children[i].focus({preventScroll:true})};picks.append(button)
  })
 }
 async function init(){
- const images=await Promise.all(['studio-girl.webp','studio-boy.webp','studio-plush-farm.webp','studio-plush-pets.webp','studio-extra.webp','wardrobe-casual.webp','wardrobe-men.webp','studio-hair-stylized.webp','studio-animal-wear.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
+ const images=await Promise.all(['studio-girl.webp','studio-boy.webp','studio-plush-farm.webp','studio-plush-pets.webp','studio-extra.webp','studio-hair-stylized.webp'].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})))
  sheets.push(...images)
- categories.forEach((name,i)=>{const button=document.createElement('button');button.textContent=name;button.onclick=()=>{active=i;render()};tabs.append(button)})
+ categories.forEach(([i,name])=>{const button=document.createElement('button');button.dataset.slot=i;button.textContent=name;button.onclick=()=>{active=i;render()};tabs.append(button)})
  render();save.disabled=false
 }
 if(embedded)save.textContent='使用這個頭像'
