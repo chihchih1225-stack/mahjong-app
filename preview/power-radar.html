@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>牌手戰力圖｜手機預覽</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px 12px max(24px,env(safe-area-inset-bottom));font-family:system-ui,sans-serif;color:#332940;background:#f0ecf6}
+main{max-width:490px;margin:auto}
+h1{margin:4px 0 8px;font-size:clamp(22px,6vw,30px)}
+.preview-note{margin:0 0 12px;font-size:13px;color:#615471}
+.preview-tag{color:#635079;font-size:12px;font-weight:800;letter-spacing:.08em}
+.preview-scenes{display:flex;flex-wrap:wrap;gap:6px}
+.preview-scenes button{min-height:44px;padding:6px 10px;background:#fff;color:#554668;border:1px solid #dbcee7;border-radius:10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.preview-scenes button[aria-pressed="true"]{background:#e8dcf7;border-color:#7354a3}
+.v155-power-empty{padding:18px 12px;border-radius:16px;background:#fffaf3;font-size:12px;line-height:1.6;text-align:center}
+/* Personal power radar. Scoped to the personal stats card. */
+.v155-power-card{margin:14px 0 12px;padding:clamp(12px,3.4vw,20px);border:1px solid #e5dcef;border-radius:22px;background:linear-gradient(155deg,#fff,#f8f4fc);color:#332940}
+.v155-power-head h3{margin:0!important;font-size:18px;color:#332940}
+.v155-power-kicker{margin:0 0 3px;font-size:11px;font-weight:850;letter-spacing:.11em;color:#615275}
+.v155-samples{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.v155-sample{font-size:12px;font-weight:750;color:#503969;background:#eee4f7;border-radius:999px;padding:4px 9px;line-height:1.4}
+.v155-sample.is-limited{color:#6b481b;background:#fff0d5}
+.v155-radar-wrap{position:relative;width:100%;max-width:388px;margin:8px auto 4px;aspect-ratio:320/272}
+.v155-radar{display:block;width:100%;height:100%}
+.v155-radar .grid{fill:none;stroke:#dfd4eb;stroke-width:1}
+.v155-radar .grid.outer{fill:#f3ebfa;stroke:#c8b6dc}
+.v155-radar .axis{stroke:#d8cbe6;stroke-width:1}
+.v155-radar .shape{fill:#9876c8;fill-opacity:.26;stroke:#7354a3;stroke-width:2.25;stroke-linejoin:round}
+.v155-radar .dot{fill:#7354a3;stroke:white;stroke-width:1.5}
+.v155-radar-wrap[data-active] .dot.is-active{fill:#4c3079;stroke-width:2;r:6}
+.v155-power-card .v155-radar-chip{position:absolute;left:var(--label-x);top:var(--label-y);transform:translate(-50%,-50%);display:grid;justify-items:center;align-content:center;gap:2px;min-width:52px;min-height:44px;width:21%;max-width:73px;padding:4px;border:1px solid #dfd3eb;border-radius:12px;background:#fff;color:#4c3e5c;box-shadow:0 2px 5px #3925520d;font-family:inherit;font-size:12px;font-weight:800;line-height:1.05;letter-spacing:0;cursor:pointer;touch-action:manipulation}
+.v155-radar-chip b{color:#603e8c;font-size:19px;font-variant-numeric:tabular-nums;line-height:1}
+.v155-radar-chip.is-unavailable b{color:#716779}
+.v155-power-card .v155-radar-chip[aria-pressed="true"]{background:#e8dcf7;border-color:#7354a3}
+.v155-radar-chip:focus-visible{outline:2px solid #7354a3;outline-offset:2px}
+.v155-power-key{margin:0 0 10px;font-size:12px;line-height:1.45;text-align:center;color:#5b4d69}
+.v155-power-detail{min-height:90px;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #e4daef;color:#4d405a}
+.v155-power-detail strong{font-size:14px;color:#372946}
+.v155-power-detail p{margin:3px 0 0;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.v155-power-detail p:empty{display:none}
+.v155-power-detail .v155-detail-method{color:#615471}
+.v155-archetype{margin-top:9px;padding:10px 12px;border-radius:14px;background:#eef5ee;color:#365144}
+.v155-archetype b{display:block;font-size:14px}
+.v155-archetype p{margin:3px 0 0;font-size:12px;line-height:1.45}
+.v155-power-card .v155-power-empty{margin-top:9px;color:#564b61}
+</style>
+<main>
+  <div class="preview-tag">誰與爭鋒・介面預覽</div><h1>新版牌手戰力圖</h1>
+  <p class="preview-note">以下是示範資料。可以切換情境，點圖上的分數看依據。</p>
+  <div class="preview-scenes" role="group" aria-label="選擇示範情境">
+    <button type="button" data-case="full">完整紀錄</button>
+    <button type="button" data-case="few">樣本較少</button>
+    <button type="button" data-case="old">只有結算</button>
+    <button type="button" data-case="empty">無紀錄</button>
+  </div>
+  <div id="demo-card"></div>
+</main>
+<script>
+const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m])
+const money=n=>(n>=0?'+':'-')+'$'+Math.abs(n).toLocaleString('zh-TW')
+const sessionNets=ss=>ss.nets
+/* Personal power radar. Keep V155 scoring thresholds and read-only history inputs. */
+const V155_POWER_DIMENSIONS=[
+  {id:'attack',label:'進攻',x:50,y:9},
+  {id:'defense',label:'防守',x:88,y:29},
+  {id:'selfdraw',label:'自摸',x:88,y:71},
+  {id:'profit',label:'獲利',x:50,y:91},
+  {id:'victory',label:'勝將',x:12,y:71},
+  {id:'pattern',label:'牌型',x:12,y:29}
+]
+const V155_PATTERN_WEIGHTS=[
+  ['mixedSuit',1],['pongPong',1],['cleanSuit',1.5],['smallThree',1.5],
+  ['bigThree',2.5],['fourConcealed',2.5],['fiveConcealed',4],['migi',4]
+]
+function v155Clamp(v,min=0,max=100){return Math.max(min,Math.min(max,Number(v)||0))}
+function v155Linear(v,lo,hi){return v155Clamp((Number(v||0)-lo)/(hi-lo)*100)}
+function v155Inverse(v,best,worst){return v155Clamp((worst-Number(v||0))/(worst-best)*100)}
+function v155StakeBase(stake){const n=Number(String(stake||'').match(/\d+/)?.[0]||100);return n>0?n:100}
+function v155PowerScores(stat,playerSs){
+  const handN=Number(stat.handAppearances||0), sessions=Number(stat.sessions||0)
+  const wins=Number(stat.wins||0),discards=Number(stat.discards||0),selfdraws=Number(stat.selfdraws||0)
+  const sessionWins=Number(stat.sessionWins||0)
+  const settled=(playerSs||[]).map(ss=>({net:sessionNets(ss)[stat.name],base:v155StakeBase(ss.stake)}))
+  const totalNet=settled.reduce((sum,ss)=>sum+(Number(ss.net)||0),0)
+  const normalizedProfit=sessions?settled.reduce((sum,ss)=>sum+(Number(ss.net)||0)/ss.base,0)/sessions:0
+  const patternPoints=V155_PATTERN_WEIGHTS.reduce((sum,[key,weight])=>sum+Number(stat[key]||0)*weight,0)
+  const patternN=V155_PATTERN_WEIGHTS.reduce((sum,[key])=>sum+Number(stat[key]||0),0)
+  const sample=(n,d,convert)=>d>0?Math.round(convert(n/d)):null
+  return {
+    attack:sample(wins,handN,rate=>v155Linear(rate,0.04,0.24)),
+    defense:sample(discards,handN,rate=>v155Inverse(rate,0.04,0.20)),
+    selfdraw:sample(selfdraws,handN,rate=>v155Linear(rate,0.01,0.12)),
+    profit:sessions?Math.round(v155Linear(normalizedProfit,-4,8)):null,
+    victory:sample(sessionWins,sessions,rate=>v155Linear(rate,0.20,0.70)),
+    pattern:sample(patternPoints,handN,rate=>v155Linear(rate,0,0.12)),
+    handN,sessions,wins,discards,selfdraws,sessionWins,totalNet,normalizedProfit,patternPoints,patternN
+  }
+}
+function v155Archetype(scores){
+  const sorted=V155_POWER_DIMENSIONS.filter(d=>Number.isFinite(scores[d.id])).sort((a,b)=>scores[b.id]-scores[a.id])
+  if(sorted.length<6)return null
+  const [top,second]=sorted,low=sorted.at(-1)
+  const avg=sorted.reduce((sum,d)=>sum+scores[d.id],0)/sorted.length
+  if(avg>=78&&scores[low.id]>=62) return {title:'全能型牌手',desc:'六項分數都高，攻守和成績相對均衡。'}
+  const lead=sorted.filter(d=>scores[d.id]===scores[top.id])
+  if(lead.length>2)return {title:'多項並列',desc:`${lead.map(d=>d.label).join('、')}分數並列最高。`}
+  if(lead.length===2)return {title:`${top.label}・${second.label}型`,desc:`${top.label}與${second.label}並列最高。`}
+  if(scores[top.id]-scores[second.id]<=8)return {title:`${top.label}・${second.label}型`,desc:`${top.label}分數最高，${second.label}緊追在後。`}
+  return {title:`${top.label}型牌手`,desc:`${top.label}是目前戰力分最高的一項。`}
+}
+function v155RadarSvg(scores){
+  const cx=160,cy=136,R=83, angles=[-90,-30,30,90,150,210].map(x=>x*Math.PI/180)
+  const pt=(r,i)=>[cx+Math.cos(angles[i])*r,cy+Math.sin(angles[i])*r].map(n=>n.toFixed(1))
+  let svg='<svg class="v155-radar" viewBox="0 0 320 272" aria-hidden="true">'
+  for(const k of [1,.75,.5,.25])svg+=`<polygon class="grid${k===1?' outer':''}" points="${angles.map((_,i)=>pt(R*k,i).join(',')).join(' ')}"/>`
+  angles.forEach((_,i)=>{const [x,y]=pt(R,i);svg+=`<line class="axis" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`})
+  const points=V155_POWER_DIMENSIONS.map((d,i)=>Number.isFinite(scores[d.id])?pt(R*v155Clamp(scores[d.id])/100,i):null)
+  if(points.every(Boolean))svg+=`<polygon class="shape" points="${points.map(p=>p.join(',')).join(' ')}"/>`
+  points.forEach((p,i)=>{if(p)svg+=`<circle class="dot" data-radar-dot="${V155_POWER_DIMENSIONS[i].id}" cx="${p[0]}" cy="${p[1]}" r="4"/>`})
+  return svg+'</svg>'
+}
+function v155PowerDetail(s){
+  const pct=(n,d)=>`${(100*n/d).toFixed(1)}%`
+  const hand=(label,count)=>s.handN?`${label} ${count} 把／${s.handN} 把（${pct(count,s.handN)}）`:'沒有逐把明細，這項暫不評分。'
+  return {
+    attack:[hand('胡牌（含自摸）',s.wins),'以胡牌率換算，胡牌率越高，分數越高。'],
+    defense:[hand('放槍',s.discards),'以放槍率換算，放槍率越低，分數越高。'],
+    selfdraw:[hand('自摸',s.selfdraws),'以自摸率換算，自摸率越高，分數越高。'],
+    profit:[s.sessions?`${s.sessions} 將合計 ${money(s.totalNet)}，平均每將 ${money(Math.round(s.totalNet/s.sessions*100)/100)}`:'沒有結算資料，這項暫不評分。',
+      s.sessions?`每將輸贏先除以該將底分再平均（${s.normalizedProfit.toFixed(2)} 個底分），避免不同底台直接比金額。`:''],
+    victory:[s.sessions?`贏 ${s.sessionWins} 將／${s.sessions} 將（${pct(s.sessionWins,s.sessions)}）`:'沒有結算資料，這項暫不評分。',
+      s.sessions?'每將結算大於 0 元算贏，打平也列入總將數。':''],
+    pattern:[s.handN?`登記牌型 ${s.patternN} 次／${s.handN} 把，合計 ${s.patternPoints} 加權點`:'沒有逐把明細，這項暫不評分。',
+      '依牌型難度加權後除以把數。同一把可有多種牌型。']
+  }
+}
+function v155PowerHtml(stat,playerSs,{minSessions=3,detailSessions=0}={}){
+  const s=v155PowerScores(stat,playerSs)
+  const head='<div class="v155-power-head"><p class="v155-power-kicker">個人戰績</p><h3>牌手戰力圖</h3></div>'
+  if(!s.sessions&&!s.handN)return `<section class="v155-power-card">${head}<div class="v155-power-empty">這個期間和場地沒有可用的牌局紀錄。</div></section>`
+  const stable=s.sessions>=minSessions&&s.handN>=20&&detailSessions>=minSessions
+  const a=stable?v155Archetype(s):null
+  const detail=v155PowerDetail(s)
+  const chips=V155_POWER_DIMENSIONS.map(d=>{
+    const value=s[d.id],known=Number.isFinite(value)
+    const label=`${d.label}${known?` ${value} 分`:'未評分'}`
+    return `<button type="button" class="v155-radar-chip${known?'':' is-unavailable'}" data-radar-axis="${d.id}" data-detail-title="${label}" data-detail-value="${escapeHtml(detail[d.id][0])}" data-detail-method="${escapeHtml(detail[d.id][1])}" style="--label-x:${d.x}%;--label-y:${d.y}%" aria-label="${label}" aria-pressed="false"><span>${d.label}</span><b>${known?value:'—'}</b></button>`
+  }).join('')
+  return `<section class="v155-power-card">${head}
+    <div class="v155-samples"><span class="v155-sample">${s.sessions} 將有結算</span><span class="v155-sample">${s.handN?`${detailSessions} 將・${s.handN} 把有明細`:'沒有逐把明細'}</span>${s.handN&&!stable?'<span class="v155-sample is-limited">樣本較少</span>':''}</div>
+    <div class="v155-radar-wrap">${v155RadarSvg(s)}${chips}</div>
+    <p class="v155-power-key">圖上是 0–100 戰力分，不是百分比。</p>
+    <div class="v155-power-detail" aria-live="polite" aria-atomic="true"><strong>${s.handN?'點選圖上的能力，看分數怎麼來':'只有結算，先看獲利與勝將'}</strong><p class="v155-detail-value">${s.handN?'進攻、防守、自摸和牌型使用逐把明細。':'其他四項沒有逐把明細，不算成 0 分。'}</p><p class="v155-detail-method"></p></div>
+    ${a?`<div class="v155-archetype"><b>${a.title}</b><p>${a.desc}</p></div>`:s.handN?'<div class="v155-archetype"><b>牌風觀察中</b><p>累積更多逐把紀錄後，再整理你的牌風。</p></div>':''}
+  </section>`
+}
+function v155BindPowerRadar(card){
+  card?.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-radar-axis]')
+    if(!btn||!card.contains(btn))return
+    const wrap=btn.closest('.v155-radar-wrap'),panel=card.querySelector('.v155-power-detail')
+    wrap.dataset.active=btn.dataset.radarAxis
+    wrap.querySelectorAll('[data-radar-axis]').forEach(axis=>axis.setAttribute('aria-pressed',String(axis===btn)))
+    wrap.querySelectorAll('[data-radar-dot]').forEach(dot=>dot.classList.toggle('is-active',dot.dataset.radarDot===btn.dataset.radarAxis))
+    panel.querySelector('strong').textContent=btn.dataset.detailTitle
+    panel.querySelector('.v155-detail-value').textContent=btn.dataset.detailValue
+    panel.querySelector('.v155-detail-method').textContent=btn.dataset.detailMethod
+  })
+}
+
+const name='示範牌手'
+const settlement=(values)=>values.map(([net,stake])=>({nets:{[name]:net},stake}))
+const scenarios={
+  full:[{name,sessions:5,handAppearances:100,wins:15,discards:7,selfdraws:8,sessionWins:3,cleanSuit:2,pongPong:4,mixedSuit:2},settlement([[600,'100/20'],[500,'200/40'],[-300,'100/20'],[200,'100/20'],[-100,'200/40']]),4],
+  few:[{name,sessions:1,handAppearances:10,wins:2,discards:1,selfdraws:1,sessionWins:1,pongPong:1},settlement([[280,'100/20']]),1],
+  old:[{name,sessions:3,handAppearances:0,sessionWins:2},settlement([[700,'100/20'],[-640,'100/20'],[180,'100/20']]),0],
+  empty:[{name,sessions:0,handAppearances:0},[],0]
+}
+function show(key){
+  const [stat,sessions,detailSessions]=scenarios[key]
+  const target=document.getElementById('demo-card')
+  target.innerHTML=v155PowerHtml(stat,sessions,{minSessions:3,detailSessions})
+  v155BindPowerRadar(target.firstElementChild)
+  document.querySelectorAll('[data-case]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.case===key)))
+}
+document.querySelector('.preview-scenes').addEventListener('click',e=>{
+  const button=e.target.closest('[data-case]')
+  if(button)show(button.dataset.case)
+})
+show('full')
+</script></html>

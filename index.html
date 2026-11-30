@@ -1966,7 +1966,7 @@ main{padding-bottom:74px}
 
 
 /* ===== V158：戰力圖小型說明 ===== */
-.power-radar-legend,.v155-power-legend{
+.power-radar-legend{
   margin:4px 0 8px;
   font-size:10px;
   line-height:1.55;
@@ -14145,84 +14145,160 @@ showSessionDetail=function(id,parent=null){v132OldShowSessionDetail(id,parent);c
 
 
 <style>
-/* ===== V155：個人戰績六角戰力圖 ===== */
-.v155-power-card{margin:14px 0 12px;padding:14px;border:1px solid #eadff0;border-radius:20px;background:linear-gradient(145deg,#fff,#fcf8ff);box-shadow:0 4px 14px rgba(91,72,108,.045)}
-.v155-power-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}.v155-power-head h3{margin:0!important}.v155-sample{font-size:10px;font-weight:900;color:#85798b;background:#f3edf8;border-radius:999px;padding:5px 8px;white-space:nowrap}
-.v155-radar-wrap{max-width:360px;margin:2px auto 0}.v155-radar{display:block;width:100%;height:auto;overflow:visible}.v155-radar .grid{fill:none;stroke:#e8e1ea;stroke-width:1}.v155-radar .axis{stroke:#eee7ef;stroke-width:1}.v155-radar .shape{fill:rgba(207,127,145,.20);stroke:#cf7f91;stroke-width:2.2;stroke-linejoin:round}.v155-radar .dot{fill:#cf7f91}.v155-radar text{font-size:11px;font-weight:900;fill:#6e6671}.v155-radar .score-label{font-size:9px;fill:#9a909c}
-.v155-archetype{text-align:center;margin-top:0;padding:10px 12px;border-radius:15px;background:#fff8f4}.v155-archetype b{display:block;font-size:16px;margin-bottom:4px}.v155-archetype p{margin:0;color:#7d747b;font-size:12px;line-height:1.55}.v155-strength-line{margin-top:6px;font-size:11px;font-weight:900;color:#8b7680}
-.v155-score-toggle{width:100%;margin-top:9px;display:flex;align-items:center;justify-content:space-between;border:1px solid #e5dce8;background:#fff;color:#6f6672;border-radius:14px;padding:11px 12px;font-size:12px;font-weight:900}.v155-score-body{display:none;padding-top:8px}.v155-score-card.open .v155-score-body{display:grid;grid-template-columns:1fr 1fr;gap:7px}.v155-score-card.open .v155-score-arrow{transform:rotate(180deg)}.v155-score-arrow{transition:transform .18s ease}.v155-score-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:12px;background:#fff;border:1px solid #eee7ef;font-size:11px;color:#827982}.v155-score-row b{font-size:15px;color:#5f5761}.v155-score-row span:first-child{font-weight:900}
+/* Personal power radar. Scoped to the personal stats card. */
+.v155-power-card{margin:14px 0 12px;padding:clamp(12px,3.4vw,20px);border:1px solid #e5dcef;border-radius:22px;background:linear-gradient(155deg,#fff,#f8f4fc);color:#332940}
+.v155-power-head h3{margin:0!important;font-size:18px;color:#332940}
+.v155-power-kicker{margin:0 0 3px;font-size:11px;font-weight:850;letter-spacing:.11em;color:#615275}
+.v155-samples{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.v155-sample{font-size:12px;font-weight:750;color:#503969;background:#eee4f7;border-radius:999px;padding:4px 9px;line-height:1.4}
+.v155-sample.is-limited{color:#6b481b;background:#fff0d5}
+.v155-radar-wrap{position:relative;width:100%;max-width:388px;margin:8px auto 4px;aspect-ratio:320/272}
+.v155-radar{display:block;width:100%;height:100%}
+.v155-radar .grid{fill:none;stroke:#dfd4eb;stroke-width:1}
+.v155-radar .grid.outer{fill:#f3ebfa;stroke:#c8b6dc}
+.v155-radar .axis{stroke:#d8cbe6;stroke-width:1}
+.v155-radar .shape{fill:#9876c8;fill-opacity:.26;stroke:#7354a3;stroke-width:2.25;stroke-linejoin:round}
+.v155-radar .dot{fill:#7354a3;stroke:white;stroke-width:1.5}
+.v155-radar-wrap[data-active] .dot.is-active{fill:#4c3079;stroke-width:2;r:6}
+.v155-power-card .v155-radar-chip{position:absolute;left:var(--label-x);top:var(--label-y);transform:translate(-50%,-50%);display:grid;justify-items:center;align-content:center;gap:2px;min-width:52px;min-height:44px;width:21%;max-width:73px;padding:4px;border:1px solid #dfd3eb;border-radius:12px;background:#fff;color:#4c3e5c;box-shadow:0 2px 5px #3925520d;font-family:inherit;font-size:12px;font-weight:800;line-height:1.05;letter-spacing:0;cursor:pointer;touch-action:manipulation}
+.v155-radar-chip b{color:#603e8c;font-size:19px;font-variant-numeric:tabular-nums;line-height:1}
+.v155-radar-chip.is-unavailable b{color:#716779}
+.v155-power-card .v155-radar-chip[aria-pressed="true"]{background:#e8dcf7;border-color:#7354a3}
+.v155-radar-chip:focus-visible{outline:2px solid #7354a3;outline-offset:2px}
+.v155-power-key{margin:0 0 10px;font-size:12px;line-height:1.45;text-align:center;color:#5b4d69}
+.v155-power-detail{min-height:90px;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #e4daef;color:#4d405a}
+.v155-power-detail strong{font-size:14px;color:#372946}
+.v155-power-detail p{margin:3px 0 0;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.v155-power-detail p:empty{display:none}
+.v155-power-detail .v155-detail-method{color:#615471}
+.v155-archetype{margin-top:9px;padding:10px 12px;border-radius:14px;background:#eef5ee;color:#365144}
+.v155-archetype b{display:block;font-size:14px}
+.v155-archetype p{margin:3px 0 0;font-size:12px;line-height:1.45}
+.v155-power-card .v155-power-empty{margin-top:9px;color:#564b61}
 #roomMemberStatsModal .v119-history-section{margin-bottom:max(26px,env(safe-area-inset-bottom))!important}.v119-history-toggle{min-height:52px!important;cursor:pointer!important;touch-action:manipulation}.v119-history-toggle-left{flex:1}.v119-history-toggle *{pointer-events:none}
-@media(max-width:520px){.v155-power-card{padding:12px;border-radius:18px}.v155-radar-wrap{max-width:330px}.v155-score-card.open .v155-score-body{grid-template-columns:1fr 1fr}.member-stats-box{padding-bottom:calc(64px + env(safe-area-inset-bottom))!important}}
+@media(max-width:520px){.member-stats-box{padding-bottom:calc(64px + env(safe-area-inset-bottom))!important}}
 </style>
 
 
 <script>
-/* ===== V155：六角戰力評分。純讀取既有統計，不回寫 PB、不修改 aggregateSessions。 ===== */
+/* Personal power radar. Keep V155 scoring thresholds and read-only history inputs. */
+const V155_POWER_DIMENSIONS=[
+  {id:'attack',label:'進攻',x:50,y:9},
+  {id:'defense',label:'防守',x:88,y:29},
+  {id:'selfdraw',label:'自摸',x:88,y:71},
+  {id:'profit',label:'獲利',x:50,y:91},
+  {id:'victory',label:'勝將',x:12,y:71},
+  {id:'pattern',label:'牌型',x:12,y:29}
+]
+const V155_PATTERN_WEIGHTS=[
+  ['mixedSuit',1],['pongPong',1],['cleanSuit',1.5],['smallThree',1.5],
+  ['bigThree',2.5],['fourConcealed',2.5],['fiveConcealed',4],['migi',4]
+]
 function v155Clamp(v,min=0,max=100){return Math.max(min,Math.min(max,Number(v)||0))}
 function v155Linear(v,lo,hi){return v155Clamp((Number(v||0)-lo)/(hi-lo)*100)}
 function v155Inverse(v,best,worst){return v155Clamp((worst-Number(v||0))/(worst-best)*100)}
 function v155StakeBase(stake){const n=Number(String(stake||'').match(/\d+/)?.[0]||100);return n>0?n:100}
 function v155PowerScores(stat,playerSs){
   const handN=Number(stat.handAppearances||0), sessions=Number(stat.sessions||0)
-  const attackRate=handN?Number(stat.wins||0)/handN:0
-  const discardRate=handN?Number(stat.discards||0)/handN:null
-  const selfRate=handN?Number(stat.selfdraws||0)/handN:0
-  // 獲利用每將淨利 ÷ 該將底分做尺度化，避免不同 50/20、100/20 房間/場次直接比金額。
-  let normalizedProfit=0
-  if(sessions){normalizedProfit=(playerSs||[]).reduce((sum,ss)=>sum+(Number(sessionNets(ss)[stat.name]||0)/v155StakeBase(ss.stake)),0)/sessions}
-  const sessionWinRate=sessions?Number(stat.sessionWins||0)/sessions:0
-  // 牌型：頻率＋難度。基礎牌型1分、中階1.5分、高階2.5~4分；以有效逐把數作分母。
-  const patternPoints=(Number(stat.mixedSuit||0)+Number(stat.pongPong||0))*1 + Number(stat.cleanSuit||0)*1.5 + Number(stat.smallThree||0)*1.5 + Number(stat.bigThree||0)*2.5 + Number(stat.fourConcealed||0)*2.5 + Number(stat.fiveConcealed||0)*4 + Number(stat.migi||0)*4
-  const patternRate=handN?patternPoints/handN:0
+  const wins=Number(stat.wins||0),discards=Number(stat.discards||0),selfdraws=Number(stat.selfdraws||0)
+  const sessionWins=Number(stat.sessionWins||0)
+  const settled=(playerSs||[]).map(ss=>({net:sessionNets(ss)[stat.name],base:v155StakeBase(ss.stake)}))
+  const totalNet=settled.reduce((sum,ss)=>sum+(Number(ss.net)||0),0)
+  const normalizedProfit=sessions?settled.reduce((sum,ss)=>sum+(Number(ss.net)||0)/ss.base,0)/sessions:0
+  const patternPoints=V155_PATTERN_WEIGHTS.reduce((sum,[key,weight])=>sum+Number(stat[key]||0)*weight,0)
+  const patternN=V155_PATTERN_WEIGHTS.reduce((sum,[key])=>sum+Number(stat[key]||0),0)
+  const sample=(n,d,convert)=>d>0?Math.round(convert(n/d)):null
   return {
-    attack:Math.round(v155Linear(attackRate,0.04,0.24)),       // 4%→0，24%→100
-    defense:discardRate===null?0:Math.round(v155Inverse(discardRate,0.04,0.20)), // 4%→100，20%→0
-    selfdraw:Math.round(v155Linear(selfRate,0.01,0.12)),       // 1%→0，12%→100
-    profit:Math.round(v155Linear(normalizedProfit,-4,8)),      // 平均每將 -4~+8 個底分單位
-    victory:Math.round(v155Linear(sessionWinRate,0.20,0.70)),  // 正收益將 20%→0，70%→100
-    pattern:Math.round(v155Linear(patternRate,0,0.12)),        // 加權牌型點/把 12%→100
-    handN,sessions
+    attack:sample(wins,handN,rate=>v155Linear(rate,0.04,0.24)),
+    defense:sample(discards,handN,rate=>v155Inverse(rate,0.04,0.20)),
+    selfdraw:sample(selfdraws,handN,rate=>v155Linear(rate,0.01,0.12)),
+    profit:sessions?Math.round(v155Linear(normalizedProfit,-4,8)):null,
+    victory:sample(sessionWins,sessions,rate=>v155Linear(rate,0.20,0.70)),
+    pattern:sample(patternPoints,handN,rate=>v155Linear(rate,0,0.12)),
+    handN,sessions,wins,discards,selfdraws,sessionWins,totalNet,normalizedProfit,patternPoints,patternN
   }
 }
 function v155Archetype(scores){
-  const dims=[['attack','進攻','⚔️'],['defense','防守','🛡️'],['selfdraw','自摸','🌸'],['profit','獲利','💰'],['victory','勝場','👑'],['pattern','牌型','🀄']]
-  const sorted=[...dims].sort((a,b)=>scores[b[0]]-scores[a[0]])
-  const top=sorted[0],second=sorted[1],low=[...dims].sort((a,b)=>scores[a[0]]-scores[b[0]])[0]
-  const avg=dims.reduce((n,d)=>n+scores[d[0]],0)/dims.length
-  let title='',desc=''
-  if(avg>=78 && scores[low[0]]>=62){title='💎 全能型牌手';desc='六項能力都維持在高檔，攻守與成績表現相對完整。'}
-  else if(scores[top[0]]-scores[second[0]]<=8){title=`${top[2]}${second[2]} ${top[1]}${second[1]}型`;desc=`${top[1]}與${second[1]}是目前最突出的兩項能力，牌風特色很鮮明。`}
-  else {title=`${top[2]} ${top[1]}型牌手`;desc=`${top[1]}是目前最突出的能力，整體打法明顯以${top[1]}表現見長。`}
-  return {title,desc,top:top[1],second:second[1],low:low[1]}
+  const sorted=V155_POWER_DIMENSIONS.filter(d=>Number.isFinite(scores[d.id])).sort((a,b)=>scores[b.id]-scores[a.id])
+  if(sorted.length<6)return null
+  const [top,second]=sorted,low=sorted.at(-1)
+  const avg=sorted.reduce((sum,d)=>sum+scores[d.id],0)/sorted.length
+  if(avg>=78&&scores[low.id]>=62) return {title:'全能型牌手',desc:'六項分數都高，攻守和成績相對均衡。'}
+  const lead=sorted.filter(d=>scores[d.id]===scores[top.id])
+  if(lead.length>2)return {title:'多項並列',desc:`${lead.map(d=>d.label).join('、')}分數並列最高。`}
+  if(lead.length===2)return {title:`${top.label}・${second.label}型`,desc:`${top.label}與${second.label}並列最高。`}
+  if(scores[top.id]-scores[second.id]<=8)return {title:`${top.label}・${second.label}型`,desc:`${top.label}分數最高，${second.label}緊追在後。`}
+  return {title:`${top.label}型牌手`,desc:`${top.label}是目前戰力分最高的一項。`}
 }
 function v155RadarSvg(scores){
-  const dims=[['進攻','attack'],['防守','defense'],['自摸','selfdraw'],['獲利','profit'],['勝場','victory'],['牌型','pattern']]
-  const cx=160,cy=145,R=103, angles=[-90,-30,30,90,150,210].map(x=>x*Math.PI/180)
-  const pt=(r,i)=>[cx+Math.cos(angles[i])*r,cy+Math.sin(angles[i])*r]
-  let svg='<svg class="v155-radar" viewBox="0 0 320 292" role="img" aria-label="六角戰力圖">'
-  ;[.2,.4,.6,.8,1].forEach(k=>{svg+=`<polygon class="grid" points="${angles.map((_,i)=>pt(R*k,i).map(n=>n.toFixed(1)).join(',')).join(' ')}"/>`})
+  const cx=160,cy=136,R=83, angles=[-90,-30,30,90,150,210].map(x=>x*Math.PI/180)
+  const pt=(r,i)=>[cx+Math.cos(angles[i])*r,cy+Math.sin(angles[i])*r].map(n=>n.toFixed(1))
+  let svg='<svg class="v155-radar" viewBox="0 0 320 272" aria-hidden="true">'
+  for(const k of [1,.75,.5,.25])svg+=`<polygon class="grid${k===1?' outer':''}" points="${angles.map((_,i)=>pt(R*k,i).join(',')).join(' ')}"/>`
   angles.forEach((_,i)=>{const [x,y]=pt(R,i);svg+=`<line class="axis" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`})
-  const poly=dims.map((d,i)=>pt(R*v155Clamp(scores[d[1]])/100,i).map(n=>n.toFixed(1)).join(',')).join(' ')
-  svg+=`<polygon class="shape" points="${poly}"/>`
-  dims.forEach((d,i)=>{const [dx,dy]=pt(R*v155Clamp(scores[d[1]])/100,i);const [lx,ly]=pt(R+23,i);const anchor=lx<cx-8?'end':lx>cx+8?'start':'middle';svg+=`<circle class="dot" cx="${dx}" cy="${dy}" r="3"/><text x="${lx}" y="${ly}" text-anchor="${anchor}">${d[0]}</text><text class="score-label" x="${lx}" y="${ly+12}" text-anchor="${anchor}">${scores[d[1]]}</text>`})
+  const points=V155_POWER_DIMENSIONS.map((d,i)=>Number.isFinite(scores[d.id])?pt(R*v155Clamp(scores[d.id])/100,i):null)
+  if(points.every(Boolean))svg+=`<polygon class="shape" points="${points.map(p=>p.join(',')).join(' ')}"/>`
+  points.forEach((p,i)=>{if(p)svg+=`<circle class="dot" data-radar-dot="${V155_POWER_DIMENSIONS[i].id}" cx="${p[0]}" cy="${p[1]}" r="4"/>`})
   return svg+'</svg>'
 }
-function v155PowerHtml(stat,playerSs){
-  const s=v155PowerScores(stat,playerSs),a=v155Archetype(s)
-  const labels=[['⚔️ 進攻','attack','胡牌效率'],['🛡️ 防守','defense','放槍控制'],['🌸 自摸','selfdraw','自摸能力'],['💰 獲利','profit','平均獲利'],['👑 勝場','victory','正收益將'],['🀄 牌型','pattern','特殊牌型']]
-  const minSessions=Math.max(3,Math.ceil((roomSessions(currentRoomId)?.length||0)*.10)), stable=s.sessions>=minSessions && s.handN>=20
-  if(!s.handN){
-    return `<section class="v155-power-card"><div class="v155-power-head"><h3>🎯 我的戰力圖</h3></div><div class="v155-power-empty">目前沒有逐把紀錄可供戰力分析<br><span style="font-size:10px">完成有逐把計分的牌局後，系統會建立六項戰力圖。</span></div></section>`
+function v155PowerDetail(s){
+  const pct=(n,d)=>`${(100*n/d).toFixed(1)}%`
+  const hand=(label,count)=>s.handN?`${label} ${count} 把／${s.handN} 把（${pct(count,s.handN)}）`:'沒有逐把明細，這項暫不評分。'
+  return {
+    attack:[hand('胡牌（含自摸）',s.wins),'以胡牌率換算，胡牌率越高，分數越高。'],
+    defense:[hand('放槍',s.discards),'以放槍率換算，放槍率越低，分數越高。'],
+    selfdraw:[hand('自摸',s.selfdraws),'以自摸率換算，自摸率越高，分數越高。'],
+    profit:[s.sessions?`${s.sessions} 將合計 ${money(s.totalNet)}，平均每將 ${money(Math.round(s.totalNet/s.sessions*100)/100)}`:'沒有結算資料，這項暫不評分。',
+      s.sessions?`每將輸贏先除以該將底分再平均（${s.normalizedProfit.toFixed(2)} 個底分），避免不同底台直接比金額。`:''],
+    victory:[s.sessions?`贏 ${s.sessionWins} 將／${s.sessions} 將（${pct(s.sessionWins,s.sessions)}）`:'沒有結算資料，這項暫不評分。',
+      s.sessions?'每將結算大於 0 元算贏，打平也列入總將數。':''],
+    pattern:[s.handN?`登記牌型 ${s.patternN} 次／${s.handN} 把，合計 ${s.patternPoints} 加權點`:'沒有逐把明細，這項暫不評分。',
+      '依牌型難度加權後除以把數。同一把可有多種牌型。']
   }
-  return `<section class="v155-power-card"><div class="v155-power-head"><h3>🎯 我的戰力圖</h3><div class="v155-power-legend">進攻＝胡牌效率｜防守＝放槍控制｜自摸＝自摸能力<br>獲利＝平均每將獲利｜勝場＝勝將能力｜牌型＝特殊牌型表現</div><span class="v155-sample">${stable?'🟢 評估穩定':'🟡 樣本較少'}</span></div><div class="v155-radar-wrap">${v155RadarSvg(s)}</div><div class="v155-archetype"><b>${a.title}</b><p>${a.desc}</p><div class="v155-strength-line"></div><div class="v155-score-card"><button type="button" class="v155-score-toggle" onclick="v155ToggleScores(this)"><span>查看六項戰力分數</span><span class="v155-score-arrow">⌄</span></button><div class="v155-score-body">${labels.map(x=>`<div class="v155-score-row"><span>${x[0]}<small style="display:block;font-weight:700;color:#a096a2;margin-top:2px">${x[2]}</small></span><b>${s[x[1]]}</b></div>`).join('')}</div></div></section>`
 }
-function v155ToggleScores(btn){const card=btn?.closest('.v155-score-card');if(!card)return;card.classList.toggle('open');btn.querySelector('span:first-child').textContent=card.classList.contains('open')?'收起六項戰力分數':'查看六項戰力分數'}
+function v155PowerHtml(stat,playerSs,{minSessions=3,detailSessions=0}={}){
+  const s=v155PowerScores(stat,playerSs)
+  const head='<div class="v155-power-head"><p class="v155-power-kicker">個人戰績</p><h3>牌手戰力圖</h3></div>'
+  if(!s.sessions&&!s.handN)return `<section class="v155-power-card">${head}<div class="v155-power-empty">這個期間和場地沒有可用的牌局紀錄。</div></section>`
+  const stable=s.sessions>=minSessions&&s.handN>=20&&detailSessions>=minSessions
+  const a=stable?v155Archetype(s):null
+  const detail=v155PowerDetail(s)
+  const chips=V155_POWER_DIMENSIONS.map(d=>{
+    const value=s[d.id],known=Number.isFinite(value)
+    const label=`${d.label}${known?` ${value} 分`:'未評分'}`
+    return `<button type="button" class="v155-radar-chip${known?'':' is-unavailable'}" data-radar-axis="${d.id}" data-detail-title="${label}" data-detail-value="${escapeHtml(detail[d.id][0])}" data-detail-method="${escapeHtml(detail[d.id][1])}" style="--label-x:${d.x}%;--label-y:${d.y}%" aria-label="${label}" aria-pressed="false"><span>${d.label}</span><b>${known?value:'—'}</b></button>`
+  }).join('')
+  return `<section class="v155-power-card">${head}
+    <div class="v155-samples"><span class="v155-sample">${s.sessions} 將有結算</span><span class="v155-sample">${s.handN?`${detailSessions} 將・${s.handN} 把有明細`:'沒有逐把明細'}</span>${s.handN&&!stable?'<span class="v155-sample is-limited">樣本較少</span>':''}</div>
+    <div class="v155-radar-wrap">${v155RadarSvg(s)}${chips}</div>
+    <p class="v155-power-key">圖上是 0–100 戰力分，不是百分比。</p>
+    <div class="v155-power-detail" aria-live="polite" aria-atomic="true"><strong>${s.handN?'點選圖上的能力，看分數怎麼來':'只有結算，先看獲利與勝將'}</strong><p class="v155-detail-value">${s.handN?'進攻、防守、自摸和牌型使用逐把明細。':'其他四項沒有逐把明細，不算成 0 分。'}</p><p class="v155-detail-method"></p></div>
+    ${a?`<div class="v155-archetype"><b>${a.title}</b><p>${a.desc}</p></div>`:s.handN?'<div class="v155-archetype"><b>牌風觀察中</b><p>累積更多逐把紀錄後，再整理你的牌風。</p></div>':''}
+  </section>`
+}
+function v155BindPowerRadar(card){
+  card?.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-radar-axis]')
+    if(!btn||!card.contains(btn))return
+    const wrap=btn.closest('.v155-radar-wrap'),panel=card.querySelector('.v155-power-detail')
+    wrap.dataset.active=btn.dataset.radarAxis
+    wrap.querySelectorAll('[data-radar-axis]').forEach(axis=>axis.setAttribute('aria-pressed',String(axis===btn)))
+    wrap.querySelectorAll('[data-radar-dot]').forEach(dot=>dot.classList.toggle('is-active',dot.dataset.radarDot===btn.dataset.radarAxis))
+    panel.querySelector('strong').textContent=btn.dataset.detailTitle
+    panel.querySelector('.v155-detail-value').textContent=btn.dataset.detailValue
+    panel.querySelector('.v155-detail-method').textContent=btn.dataset.detailMethod
+  })
+}
 function v155EnhanceMemberStats(){
   const box=document.querySelector('#roomMemberStatsModal .member-stats-box');if(!box||box.querySelector('.v155-power-card'))return
   const name=box.querySelector('.member-stats-title')?.textContent?.trim();if(!name)return
   const playerSs=v188FilteredRoomSessions().filter(ss=>Object.prototype.hasOwnProperty.call(sessionNets(ss),name))
   const stat=aggregateSessions(playerSs).find(x=>x.name===name)||{name,handAppearances:0,sessions:0}
-  const grid=box.querySelector('.career-grid');if(grid)grid.insertAdjacentHTML('afterend',v155PowerHtml(stat,playerSs))
+  const detailSessions=playerSs.filter(ss=>Array.isArray(ss.hands)&&ss.hands.length&&(ss.players?.length?ss.players:Object.keys(sessionNets(ss))).includes(name)).length
+  const minSessions=Math.max(3,Math.ceil((roomSessions(currentRoomId)?.length||0)*.10))
+  const grid=box.querySelector('.career-grid');if(!grid)return
+  grid.insertAdjacentHTML('afterend',v155PowerHtml(stat,playerSs,{minSessions,detailSessions}))
+  v155BindPowerRadar(grid.nextElementSibling)
 }
 const v155OldOpenRoomMemberStats=openRoomMemberStats
 openRoomMemberStats=async function(){const r=await v155OldOpenRoomMemberStats.apply(this,arguments);v155EnhanceMemberStats();return r}
