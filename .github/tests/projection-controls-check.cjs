@@ -139,9 +139,11 @@ async function checkUndo(browser,viewport,iphone) {
         const seats=document.querySelector('.game-status-card'), panel=document.querySelector('#projectionScorePanel');
         const a=seats.getBoundingClientRect(),b=panel.getBoundingClientRect();
         const cash=document.querySelector('#projectionPhoneCashflowButton').getBoundingClientRect();
-        const controls=[...document.querySelectorAll('#projectionPhoneCashflowButton,#projectionScorePanel button:not(#projectionPhoneFraud button),#playerStats .player-card')]
+        const controls=[...document.querySelectorAll('#projectionScorePanel button:not(#projectionPhoneFraud button),#playerStats .player-card')]
           .map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {text:e.textContent.trim().slice(0,16),height:e.offsetHeight,width:e.offsetWidth,reachable:e.contains(hit),inside:r.bottom<=innerHeight+1&&r.right<=innerWidth+1};});
-        return {fits:a.right<=b.left&&b.width>a.width,headerCash:cash.bottom<=a.top&&cash.right<=innerWidth,scroll:panel.scrollHeight-panel.clientHeight,controls};
+        const trigger=document.getElementById('projectionPhoneCashflowButton');
+        const hitArea=[-21,0,21].every(d=>document.elementFromPoint(cash.x+cash.width/2,cash.y+cash.height/2+d)===trigger);
+        return {fits:a.right<=b.left&&b.width>a.width,headerCash:cash.bottom<=a.top&&cash.right<=innerWidth&&cash.height<=32&&hitArea,scroll:panel.scrollHeight-panel.clientHeight,controls};
       });
       assert.ok(placement.fits&&placement.headerCash&&placement.scroll<=1,JSON.stringify(placement));
       assert.ok(placement.controls.every(c=>c.height>=44&&c.width>=44&&c.reachable&&c.inside),JSON.stringify(placement));

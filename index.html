@@ -3393,9 +3393,9 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
       </div>
       <span class="muted">連打累計</span>
     </div>
+    <div id="v187LiveBetween" class="notice" role="status" hidden></div>
     <div id="cashflowMatrix"></div>
     <div id="projectionLatestHand" aria-live="polite">最新一筆：尚未記錄</div>
-    <div id="v187LiveBetween" class="notice" role="status" hidden></div>
   </div>
 
 
@@ -3967,12 +3967,17 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 function appDialogBase({title='',message='',icon='🀄',kind='',input=false,value='',placeholder='',multiline=false,okText='確定',cancelText='取消',showCancel=false,danger=false}={}){
   return new Promise(resolve=>{
     const old=document.getElementById('appDialogBackdrop'); if(old) old.remove()
-    const wrap=document.createElement('div'); wrap.id='appDialogBackdrop'; wrap.className='app-dialog-backdrop'
+    const stacked=!!document.querySelector('.history-dialog[open]')
+    const wrap=document.createElement(stacked?'dialog':'div'); wrap.id='appDialogBackdrop'; wrap.className='app-dialog-backdrop'
     const safe=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')
     const field=input?(multiline?`<textarea id="appDialogInput" class="app-dialog-input" placeholder="${safe(placeholder)}">${safe(value)}</textarea>`:`<input id="appDialogInput" class="app-dialog-input" value="${safe(value)}" placeholder="${safe(placeholder)}" autocomplete="off">`):''
     wrap.innerHTML=`<div class="app-dialog ${safe(kind)}"><div class="app-dialog-icon">${safe(icon)}</div><div class="app-dialog-title">${safe(title)}</div>${message?`<div class="app-dialog-message">${safe(message)}</div>`:''}${field}<div class="app-dialog-actions ${showCancel?'':'single'}">${showCancel?`<button type="button" class="app-dialog-btn cancel" data-action="cancel">${safe(cancelText)}</button>`:''}<button type="button" class="app-dialog-btn ${danger?'danger':'ok'}" data-action="ok">${safe(okText)}</button></div></div>`
     document.body.appendChild(wrap)
     const finish=(ok)=>{const val=input?(document.getElementById('appDialogInput')?.value??''):ok;wrap.remove();resolve(input?(ok?val:null):ok)}
+    if(stacked){
+      wrap.addEventListener('cancel',e=>{e.preventDefault();finish(!showCancel)})
+      wrap.showModal()
+    }
     wrap.querySelector('[data-action="ok"]')?.addEventListener('click',()=>finish(true))
     wrap.querySelector('[data-action="cancel"]')?.addEventListener('click',()=>finish(false))
     wrap.addEventListener('click',e=>{if(e.target===wrap&&showCancel) finish(false)})
@@ -4632,6 +4637,15 @@ function v188OpenLayer(el,parent=null){
   if(parent){el.v188ParentY=parent.scrollTop;parent.classList.add('hidden')}
   document.body.appendChild(el)
   el.querySelectorAll('[data-v188-close]').forEach(b=>b.onclick=()=>v188CloseLayer(el))
+  if(el.tagName==='DIALOG'&&typeof el.showModal==='function'){
+    el.addEventListener('cancel',event=>{
+      event.preventDefault()
+      v188CloseLayer(el)
+    })
+    el.querySelector('[data-v188-close]')?.setAttribute('autofocus','')
+    el.showModal()
+    el.scrollTop=0
+  }
 }
 function v188CloseLayer(el){
   if(!el?.isConnected)return
@@ -10783,8 +10797,8 @@ function sessionRowHtml(ss){
   const room=appData.rooms.find(r=>r.id===ss.roomId)
   const day=new Date(ss.startedAt||ss.createdAt),date=Number.isFinite(+day)?v188HistoryDate.format(day):'日期未填'
   const ti=sessionTimeInfo(ss)
-  const result=Object.entries(sessionNets(ss)).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${n} ${money(v)}`).join('・')
-  return `<div class="session-row" onclick="showSessionDetail('${ss.id}')" style="cursor:pointer"><div class="session-head"><span>${date}・${room?.name||ss.roomName||'牌局'}</span><span>${ss.stake||''} ›</span></div><div class="session-result">${result}</div><div class="session-time-row">⏱️ ${escapeHtml(ti.duration)}</div></div>`
+  const result=Object.entries(sessionNets(ss)).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${escapeHtml(n)} ${money(v)}`).join('・')
+  return `<button type="button" class="session-row" data-history-id="${escapeHtml(ss.id)}" aria-haspopup="dialog"><span class="session-head"><span>${date}・${escapeHtml(room?.name||ss.roomName||'牌局')}</span><span>${escapeHtml(ss.stake||'')} ›</span></span><span class="session-result">${result}</span><span class="session-time-row">⏱️ ${escapeHtml(ti.duration)}</span></button>`
 }
 function sessionDetailStatsHtml(ss){
   const players=ss.players||Object.keys(sessionNets(ss))
@@ -10974,8 +10988,13 @@ function historyCashflowHtml(sessions,{series=false}={}){
     :'<div class="career-note">沒有保存對手金額明細，請以上方結算為準。</div>'
   return `<section class="history-cashflow cashflow-card"><h3>🏧 誰是提款機</h3>${content}</section>`
 }
+// Older imports can have blank entries in hands; they are not counted as plays.
+function v195HistoryView(ss){
+  return {...ss,hands:Array.isArray(ss.hands)?ss.hands.filter(h=>h&&typeof h==='object'&&!Array.isArray(h)):[]}
+}
 function showSessionDetail(id,parent=null){
-  ensureAppData(); const ss=appData.sessions.find(s=>s.id===id); if(!ss) return
+  ensureAppData(); const record=appData.sessions.find(s=>String(s.id)===String(id)); if(!record) return
+  const ss=v195HistoryView(record)
   const old=document.getElementById('sessionDetailModal'); if(old) old.remove()
   const date=new Date(ss.startedAt||ss.createdAt).toLocaleString('zh-TW')
   const ti=sessionTimeInfo(ss)
@@ -10985,7 +11004,7 @@ function showSessionDetail(id,parent=null){
   const missingScoreHtml=missingScorePlayers.length?`<div class="career-note" style="margin-top:8px">⚠️ ${missingScorePlayers.map(escapeHtml).join('、')}：舊資料只有參與紀錄，沒有結算分數，因此不以 $0 計算。</div>`:''
   const sessionTotal=netEntries.reduce((sum,[,v])=>sum+Number(v||0),0)
   const totalHtml=`<div class="session-head" style="margin-top:8px;padding-top:10px;border-top:2px solid var(--line)"><b>單場加總</b><b style="color:${sessionTotal===0?'#6caa8b':'#cf7f91'}">${sessionTotal===0?'0':money(sessionTotal)}</b></div><div class="muted" style="text-align:right;margin-top:4px">${sessionTotal===0?'✓ 本場收支吻合':'⚠️ 本場收支不為 0，請檢查紀錄'}</div>`
-  const cashflowHtml=historyCashflowHtml(historyCashflowThrough(ss))
+  const cashflowHtml=historyCashflowHtml(historyCashflowThrough(record).map(v195HistoryView))
   const statsHtml=sessionDetailStatsHtml(ss)
   const perHandHtml=v1852SessionHandsHtml(ss)
   const chartPlayers=[...new Set([...(ss.players||[]),...Object.keys(sessionNets(ss))])]
@@ -10995,7 +11014,7 @@ function showSessionDetail(id,parent=null){
   const chartNeedsCorrection=chartPlayers.some(p=>Object.prototype.hasOwnProperty.call(settledNets,p)&&correction[p]!==0)
   const chartHands=chartNeedsCorrection?[...(ss.hands||[]),{result:'結算校正',round:'正式結算',changes:correction}]:ss.hands||[]
   const handsHtml=(ss.hands||[]).length?`<div style="margin-top:16px"><h3>本場輸贏折線圖</h3><div class="trend-chart">${trendChartHtml(chartHands,chartPlayers,true)}</div>${chartNeedsCorrection?'<div class="career-note" style="margin-top:8px">最後一點為正式結算校正（不是新增牌局）；逐把資料與正式結算均未修改。</div>':''}</div>`:''
-  const div=document.createElement('div'); div.id='sessionDetailModal'; div.className='modal';
+  const div=document.createElement('dialog'); div.id='sessionDetailModal'; div.className='modal history-dialog';div.setAttribute('aria-label','歷史牌局明細')
   div.innerHTML=`<div class="modal-box session-detail-box" style="max-width:720px"><div class="toprow session-detail-sticky"><div><div class="muted">${escapeHtml(ti.range)}</div><h2 style="margin:3px 0">${ss.roomName||'牌局'}</h2><div class="session-duration-chip">⏱️ 本場耗時 ${escapeHtml(ti.duration)}</div></div><div class="modal-nav-actions"><button class="session-back-btn" data-v188-close>${parent?.id==='v132SeriesModal'?'← 返回連打合計':parent?.id==='roomMemberStatsModal'?'← 返回歷史戰績':parent?.id==='v188PairModal'?'← 返回同桌明細':'← 返回房間'}</button><button class="modal-close-round" data-v188-close aria-label="關閉">×</button></div></div><div class="career-note">${ss.stake||''}${ss.place?'・'+ss.place:''}</div><div style="margin-top:14px">${rows}${missingScoreHtml}${totalHtml}</div>${cashflowHtml}${statsHtml}${handsHtml}${perHandHtml}<button class="secondary danger-soft session-delete-btn" onclick="deleteSessionById('${ss.id}')">刪除這一將</button></div>`
   v188OpenLayer(div,parent)
 }
@@ -11282,9 +11301,25 @@ function v32StartRecorderHeartbeat(){
     await flushRecorderSync()
   },15000)
 }
+const V195_LIVE_FRESH_MS=90000
+const V195_LIVE_LIST_MS=600000
+const V195_LIVE_WAIT='等候計分手機同步，先保留上次的紀錄。'
+function v195LiveTimestamp(ss){
+  // PocketBase uses an ISO-like timestamp with a space instead of T.
+  const time=Date.parse(String(ss?.updated||ss?.created||'').replace(' ','T'))
+  return Number.isFinite(time)?time:null
+}
 function v32SessionIsFresh(ss){
-  const t=new Date(ss.updated||ss.created||0).getTime()
-  return !!t && (Date.now()-t)<90000
+  const t=v195LiveTimestamp(ss)
+  return t!==null&&Date.now()-t<V195_LIVE_FRESH_MS
+}
+function v195LiveIsEnded(ss){
+  return ss.status==='completed'||ss.status==='abandoned'||Boolean(ss.ended_at)
+}
+function v195LiveCanList(ss){
+  const t=v195LiveTimestamp(ss)
+  return ss.status==='active'&&!v195LiveIsEnded(ss)&&Array.isArray(ss.players)&&ss.players.length===4&&
+    (t===null||Date.now()-t<V195_LIVE_LIST_MS)
 }
 async function syncCurrentRoomLiveSession(){
   const box=document.getElementById('roomLiveSession')
@@ -11692,21 +11727,21 @@ async function v187FindNextLiveSession(previous){
   const list=await pbAllRecords('game_sessions',{filter,sort:'started_at,id'})
   const matches=list.filter(s=>s.id!==previous.id&&s.room===previous.room&&s.status==='active'&&
     s.seat_map?._series_id===id&&Number(s.seat_map?._series_index)===index+1&&
-    Array.isArray(s.players)&&s.players.length===4&&v32SessionIsFresh(s))
+    v195LiveCanList(s)&&v32SessionIsFresh(s))
   return matches.length===1?matches[0]:null
 }
 async function v32LoadLiveSession(sessionId,first=false){
   const generation=liveReadGeneration
   const ss=await pbRequest(`/api/collections/game_sessions/records/${encodeURIComponent(sessionId)}`)
   if(generation!==liveReadGeneration)return false
-  if(ss.status!=='active' || !v32SessionIsFresh(ss)){
-    if(!first&&ss.status==='completed'&&ss.seat_map?._series_id){
+  if(v195LiveIsEnded(ss)){
+    if(ss.status==='completed'&&ss.seat_map?._series_id){
       const now=Date.now()
       if(!v187LiveEndedAt)v187LiveEndedAt=now
       const next=await v187FindNextLiveSession(ss)
       if(generation!==liveReadGeneration)return false
-      if(next)return v32LoadLiveSession(next.id,false)
-      if(now-v187LiveEndedAt<90000){
+      if(next)return v32LoadLiveSession(next.id,first)
+      if(!first&&now-v187LiveEndedAt<90000){
         v187ShowLiveBetween('本將已結束，等待是否繼續下一將…')
         return true
       }
@@ -11720,7 +11755,10 @@ async function v32LoadLiveSession(sessionId,first=false){
     }
     return false
   }
-  v187LiveEndedAt=0;v187ShowLiveBetween()
+  if(ss.status!=='active')throw new Error('暫時無法確認牌局狀態')
+  // A slow heartbeat is not settlement. Keep polling the same session.
+  v187LiveEndedAt=0
+  v187ShowLiveBetween(v32SessionIsFresh(ss)?'':V195_LIVE_WAIT)
   const prev=liveReadCache?.sessionId===sessionId?liveReadCache:null
   const rosterNeedsRefresh=!prev||Date.now()-prev.rosterAt>60000||
     !(ss.players||[]).every(id=>prev.byId[id])||(ss.dealer&&!prev.byId[ss.dealer])
@@ -11803,7 +11841,10 @@ async function openLiveSession(sessionId){
     if(!ok){returnToCurrentRoom();await uiAlert('這場牌局已經結束。','牌局已結束',{icon:'🏁'});return}
     const poll=async()=>{
       if(generation!==liveReadGeneration||!liveViewerMode||!v32ViewingSessionId)return
-      try{if(!document.hidden)await v32LoadLiveSession(v32ViewingSessionId,false)}catch(e){console.warn('直播未能更新，保留上一畫面',e)}
+      try{if(!document.hidden)await v32LoadLiveSession(v32ViewingSessionId,false)}catch(e){
+        if(generation===liveReadGeneration&&liveViewerMode)v187ShowLiveBetween(V195_LIVE_WAIT)
+        console.warn('直播未能更新，保留上一畫面',e)
+      }
       if(generation===liveReadGeneration&&liveViewerMode&&v32ViewingSessionId)
         v32LivePollTimer=setTimeout(poll,4000)
     }
@@ -11928,8 +11969,9 @@ logoutAccount=async function(){
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     v73StopPresenceTimer()
-  }else if(v73PresenceShouldRun()){
-    v73StartPresence()
+  }else{
+    if(v73PresenceShouldRun())v73StartPresence()
+    if(currentVisibleSectionId()==='game'&&!liveViewerMode)retryRecorderSync()
   }
 })
 
@@ -12892,7 +12934,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V194'
+  const APP_VERSION='V195'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -13199,7 +13241,7 @@ function v114DedupLiveSessions(items){
     const key=v114LivePlayerKey(ss)
     if(!key){passthrough.push(ss);return}
     const old=groups.get(key)
-    const time=x=>new Date(x?.updated||x?.created||0).getTime()||0
+    const time=x=>v195LiveTimestamp(x)??0
     if(!old||time(ss)>time(old)) groups.set(key,ss)
   })
   return [...groups.values(),...passthrough]
@@ -13312,11 +13354,12 @@ syncCurrentRoomLiveSession=async function(){
     const data=await pbRequest(`/api/collections/game_sessions/records?perPage=50&sort=-updated&filter=${filter}`)
     if(!current())return
     const completed=v115CompletedIds()
-    const fresh=(data.items||[]).filter(x=>Array.isArray(x.players)&&x.players.length===4&&v32SessionIsFresh(x)&&!x.ended_at&&!completed.has(x.id))
-    const active=v114DedupLiveSessions(fresh)
+    const active=v114DedupLiveSessions((data.items||[]).filter(x=>v195LiveCanList(x)&&!completed.has(x.id)))
     if(!active.length){box.innerHTML='<div class="muted">目前沒有進行中的牌局。</div>';return}
     active.sort((a,b)=>String(a.created||'').localeCompare(String(b.created||'')))
-    box.innerHTML=`<div class="muted room-live-count">目前 ${active.length} 桌進行中</div>`+active.map((ss,index)=>`<div class="notice ok room-live-row"><div><b>🟢 第 ${index+1} 桌</b><br>${escapeHtml(ss.round||'牌局')}・第 ${Number(ss.hand_number||1)} 把</div><button type="button" class="primary room-live-watch" data-session="${escapeHtml(ss.id)}" onclick="openLiveSession(this.dataset.session)">觀看直播</button></div>`).join('')
+    const freshCount=active.filter(v32SessionIsFresh).length,waiting=active.length-freshCount
+    const count=[freshCount?`${freshCount} 桌進行中`:'',waiting?`${waiting} 桌等候同步`:''].filter(Boolean).join('・')
+    box.innerHTML=`<div class="muted room-live-count">目前 ${count}</div>`+active.map((ss,index)=>`<div class="notice ok room-live-row"><div><b>${v32SessionIsFresh(ss)?'🟢':'🟠'} 第 ${index+1} 桌</b><br>${escapeHtml(ss.round||'牌局')}・第 ${Number(ss.hand_number||1)} 把</div><button type="button" class="primary room-live-watch" data-session="${escapeHtml(ss.id)}" onclick="openLiveSession(this.dataset.session)">觀看直播</button></div>`).join('')
   }catch(e){
     if(current()){
       const status=box.querySelector('.room-live-count')
@@ -13769,7 +13812,7 @@ function v125SeriesRowHtml(g){
   const first=sessions[0]||{},date=new Date(first.seriesStartedAt||first.startedAt||first.createdAt).toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'})
   const result=Object.entries(totals).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${escapeHtml(n)} ${money(v)}`).join('・')
   const ids=sessions.map(x=>x.id)
-  return `<div class="v125-series-row v132-history-row session-row" onclick='v132OpenSeries(${JSON.stringify(ids)})' style="cursor:pointer"><div class="session-head"><span>${date}・${escapeHtml(first.roomName||'牌局')}</span><span>${escapeHtml(first.stake||'')}・${sessions.length} 將 ›</span></div><div class="session-result">${result}</div><div class="session-time-row">連打 ${sessions.length} 將・點擊查看每一將</div></div>`
+  return `<button type="button" class="v125-series-row v132-history-row session-row" data-history-series="${escapeHtml(JSON.stringify(ids))}" aria-haspopup="dialog"><span class="session-head"><span>${date}・${escapeHtml(first.roomName||'牌局')}</span><span>${escapeHtml(first.stake||'')}・${sessions.length} 將 ›</span></span><span class="session-result">${result}</span><span class="session-time-row">連打 ${sessions.length} 將・點擊查看每一將</span></button>`
 }
 let v188HistoryLimit=3,v188HistoryGroups=[],v188HistoryLoaded=false
 function v125RenderRoomHistory(sessions){
@@ -13847,6 +13890,12 @@ function v132ApplyHistoryFold(){
   const box=document.getElementById('roomHistory');if(!box||!v188HistoryLoaded)return
   const count=v188HistoryGroups.length
   box.innerHTML=count?v188HistoryGroups.slice(0,v188HistoryLimit).map(g=>g.type==='series'?v125SeriesRowHtml(g):sessionRowHtml(g.ss)).join(''):'還沒有歷史牌局'
+  box.onclick=event=>{
+    const row=event.target.closest('button[data-history-id],button[data-history-series]')
+    if(!row||!box.contains(row))return
+    if(row.hasAttribute('data-history-series'))v132OpenSeries(JSON.parse(row.dataset.historySeries))
+    else showSessionDetail(row.dataset.historyId)
+  }
   if(count<=3)return
   const make=(label,fn)=>{
     const btn=document.createElement('button');btn.type='button';btn.className='v115-history-toggle';btn.textContent=label;btn.onclick=fn;box.appendChild(btn)
@@ -13860,7 +13909,8 @@ function v132ApplyHistoryFold(){
   if(v188HistoryLimit>3)make('收起歷史牌局',()=>{const top=box.getBoundingClientRect().top+window.scrollY;v188HistoryLimit=3;v132ApplyHistoryFold();window.scrollTo({top:Math.min(window.scrollY,Math.max(0,top-110)),behavior:'instant'})})
 }
 function v132OpenSeries(ids){
-  const sessions=(ids||[]).map(id=>appData.sessions.find(s=>s.id===id)).filter(Boolean).sort((a,b)=>String(a.startedAt||a.createdAt).localeCompare(String(b.startedAt||b.createdAt)))
+  const byId=new Map(appData.sessions.map(ss=>[String(ss.id),ss]))
+  const sessions=(ids||[]).map(id=>byId.get(String(id))).filter(Boolean).map(v195HistoryView).sort((a,b)=>String(a.startedAt||a.createdAt).localeCompare(String(b.startedAt||b.createdAt)))
   if(sessions.length===1){showSessionDetail(sessions[0].id);return}
   if(!sessions.length)return
   const totals={}
@@ -13872,7 +13922,7 @@ function v132OpenSeries(ids){
   const first=sessions[0],stake=first.stake||''
   const sameStake=sessions.every(ss=>(ss.stake||'')===stake)
   const old=document.getElementById('v132SeriesModal');if(old)old.remove()
-  const div=document.createElement('div');div.id='v132SeriesModal';div.className='modal';div.style.cssText='overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-items:flex-start;padding:env(safe-area-inset-top, 12px) 12px calc(env(safe-area-inset-bottom, 0px) + 16px)'
+  const div=document.createElement('dialog');div.id='v132SeriesModal';div.className='modal history-dialog';div.setAttribute('aria-label','連打歷史合計');div.style.cssText='overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-items:flex-start;padding:env(safe-area-inset-top, 12px) 12px calc(env(safe-area-inset-bottom, 0px) + 16px)'
   const totalsHtml=sorted.map(([name,amount])=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)"><span>${escapeHtml(name)}</span><b style="white-space:nowrap">${money(amount)}</b></div>`).join('')
   // 展示用合併資料，不寫回原始 sessions 或 PocketBase。
   // 依連打順序接續水位，避免第二將從 0 重新計算。
@@ -13914,13 +13964,18 @@ function v132OpenSeries(ids){
   }
 }
 function v132EditSession(id){
-  const ss=appData.sessions.find(s=>s.id===id);if(!ss)return
+  const ss=appData.sessions.find(s=>String(s.id)===String(id));if(!ss)return
   const old=document.getElementById('v132EditSessionModal');if(old)old.remove()
   const names=ss.players?.length?ss.players:Object.keys(sessionNets(ss));const nets=sessionNets(ss)
   const d=new Date(ss.startedAt||ss.createdAt||Date.now());const local=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
-  const div=document.createElement('div');div.id='v132EditSessionModal';div.className='modal'
+  const div=document.createElement('dialog');div.id='v132EditSessionModal';div.className='modal history-dialog';div.setAttribute('aria-label','修改這一將')
   div.innerHTML=`<div class="modal-box" style="max-width:620px"><div class="toprow"><h2 style="margin:0">修改這一將</h2><button class="modal-close-round" onclick="this.closest('.modal').remove()">×</button></div><label>日期時間</label><input id="v132EditAt" type="datetime-local" value="${local}"><label>底／台</label><input id="v132EditStake" value="${escapeHtml(ss.stake||'')}"><label>地點</label><input id="v132EditPlace" value="${escapeHtml(ss.place||'')}"><h3>四人最終輸贏</h3>${names.map((n,i)=>`<label>${escapeHtml(n)}</label><div style="display:grid;grid-template-columns:1fr 58px;gap:8px"><input class="v132EditNet" data-name="${encodeURIComponent(n)}" inputmode="text" type="text" autocomplete="off" value="${Number(nets[n]||0)}" oninput="this.value=this.value.replace(/[^0-9-]/g,'').replace(/(?!^)-/g,'')"><button type="button" class="secondary" style="padding:0;font-size:22px;font-weight:900" onclick="v141ToggleNetSign(this)">±</button></div>`).join('')}<div id="v132EditCheck" class="career-note" style="margin-top:10px">四人合計必須為 0</div><button class="primary" style="margin-top:12px" onclick="v132SaveSessionEdit('${id}')">儲存修改</button></div>`
   document.body.appendChild(div)
+  if(typeof div.showModal==='function'){
+    div.addEventListener('cancel',e=>{e.preventDefault();div.remove()})
+    div.querySelector('.modal-close-round')?.setAttribute('autofocus','')
+    div.showModal()
+  }
 }
 function v141ToggleNetSign(btn){
   const input=btn?.parentElement?.querySelector('.v132EditNet');if(!input)return
@@ -14695,9 +14750,11 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
     font-size:clamp(12px,1.3vw,17px)!important;font-variant-numeric:tabular-nums;
   }
   #game.projection-mode #projectionPhoneCashflowButton{
-    min-height:44px;border:1px solid #a8d1c4;border-radius:11px;padding:4px 8px;
+    width:auto;min-width:44px;min-height:30px;height:30px;border:1px solid #a8d1c4;border-radius:9px;padding:2px 7px;
     background:#d9f2e9;color:#274c42;font-weight:850;white-space:nowrap;touch-action:manipulation;
+    position:relative;font-size:12px;line-height:1.1;
   }
+  #game.projection-mode #projectionPhoneCashflowButton::before{content:'';position:absolute;inset:-8px -1px}
   #game.live-viewer-mode #projectionPhoneCashflowButton,
   html body #game.projection-mode.phone-projection:not(.hidden) #projectionExitBtn{display:none!important}
   html body #game.projection-mode:not(.hidden) #projectionExitBtn{
@@ -14859,6 +14916,18 @@ syncPhoneProjection()
 #roomDashboard .room-live-watch{width:100%;color:#244c44;background:#ccece1}
 #roomDashboard :is(#roomRefreshBtn,#roomLiveRefreshBtn):disabled{opacity:.65;cursor:wait}
 #roomDashboard .room-live-count{margin:8px 0}
+#roomHistory button.session-row{display:block;width:100%;text-align:left;font:inherit;touch-action:manipulation}
+#roomHistory button.session-row .session-result{display:block}
+dialog.history-dialog{
+  width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;color:inherit;
+  overscroll-behavior:contain;backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+dialog.history-dialog::backdrop{background:transparent}
+#v132EditSessionModal{align-items:flex-start;overflow:auto}
+dialog.app-dialog-backdrop{
+  width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;color:inherit;
+}
+dialog.app-dialog-backdrop::backdrop{background:transparent}
 @media(max-width:360px){
   #roomDashboard .room-dashboard-header{display:grid;grid-template-columns:minmax(0,1fr)}
   #roomDashboard .room-dashboard-actions{justify-content:stretch;grid-template-columns:minmax(0,1fr) auto}

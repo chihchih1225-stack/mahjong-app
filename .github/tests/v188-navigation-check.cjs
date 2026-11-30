@@ -79,11 +79,23 @@ async function readOnly(browser,options){
     await p.locator('#sessionDetailModal .modal-close-round').click();
     await p.locator('#v188PairModal .session-back-btn').click();
 
-    await p.locator('#roomHistory .session-row').nth(7).click();
+    const historyRow=p.locator('#roomHistory .session-row').nth(7);
+    const id=await historyRow.getAttribute('data-history-id');
+    await p.evaluate(id=>appData.sessions.find(s=>s.id===id).hands.unshift(null),id);
+    await historyRow.scrollIntoViewIfNeeded();
     const previousY=await p.evaluate(()=>scrollY);
+    await historyRow.click();
+    assert.ok(await p.locator('#sessionDetailModal').evaluate(el=>el.matches(':modal')&&el.getBoundingClientRect().top===0));
+    assert.match(await p.locator('#sessionDetailModal').textContent(),/每一把的結果（1 把）/);
+    await p.locator('#sessionDetailModal .v132-edit-session-btn').click();
+    await p.locator('#v132EditSessionModal .modal-close-round').click();
+    await p.locator('#sessionDetailModal .session-delete-btn').click();
+    await p.locator('#appDialogBackdrop [data-action="cancel"]').click();
+    await p.locator('#sessionDetailModal .session-back-btn').scrollIntoViewIfNeeded();
     await p.locator('#sessionDetailModal .session-back-btn').click();
     assert.equal(await p.locator('#roomFilterLabel').textContent(),'本月');
     assert.ok(Math.abs(await p.evaluate(()=>scrollY)-previousY)<3);
+    await p.evaluate(id=>appData.sessions.find(s=>s.id===id).hands.shift(),id);
     await p.locator('#roomHistory .v125-series-row').click();
     const title=await p.locator('#v132SeriesModal .v188-series-head').evaluate(e=>{
       const [h,b]=e.children;return [h.getBoundingClientRect().width,b.getBoundingClientRect().width];
