@@ -233,11 +233,9 @@ function path(c,draw){c.beginPath();draw(c)}
 function paintHoodie(c,tile,role){
  const hood=sheets[8],x=-5,w=110,y=role===0?54:56,h=59
  c.drawImage(hood,x,y,w,h)
+ // The head matte already includes its fitted neckline. Paint it last so
+ // collar pixels never cut across hair strands, curls, long hair or braids.
  c.drawImage(tile,0,0,100,100)
- // In front of the neck only. Hair outside the collar window stays in front.
- c.save()
- path(c,p=>{p.moveTo(33,y+9);p.bezierCurveTo(39,y+19,44,y+21,50,y+20);p.bezierCurveTo(56,y+21,61,y+19,67,y+9);p.lineTo(67,y+28);p.lineTo(33,y+28);p.closePath()})
- c.clip();c.drawImage(hood,x,y,w,h);c.restore()
 }
 const sadAnimalEyes=[
  [33,40,67,40,50,58],[38,43,62,43,50,65],[35,46,65,46,50,56],
