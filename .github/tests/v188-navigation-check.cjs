@@ -47,6 +47,14 @@ async function readOnly(browser,options){
     assert.equal(await p.getByRole('button',{name:'↻ 重新整理',exact:true}).count(),1);
     assert.equal(await p.locator('#v48PlayerA,#v48PlayerB').count(),0);
     assert.equal(await p.locator('#roomHistory .session-row').count(),3);
+    const historyBackgrounds=await p.locator('#roomHistory button.session-row').evaluateAll(rows=>rows.map(row=>({
+      series:row.hasAttribute('data-history-series'),
+      background:getComputedStyle(row).backgroundColor,
+      border:getComputedStyle(row).borderBottomStyle
+    })));
+    assert.ok(historyBackgrounds.some(row=>row.series)&&historyBackgrounds.some(row=>!row.series));
+    assert.ok(historyBackgrounds.every(row=>row.background==='rgba(0, 0, 0, 0)'),JSON.stringify(historyBackgrounds));
+    assert.equal(historyBackgrounds[0].border,'dashed');
     await p.locator('#roomHistory .v115-history-toggle').first().click();
     assert.equal(await p.locator('#roomHistory .session-row').count(),23);
     const bounds=await p.evaluate(()=>({actual:document.documentElement.scrollWidth,vp:innerWidth,

@@ -12934,7 +12934,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V195'
+  const APP_VERSION='V196'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -14916,7 +14916,10 @@ syncPhoneProjection()
 #roomDashboard .room-live-watch{width:100%;color:#244c44;background:#ccece1}
 #roomDashboard :is(#roomRefreshBtn,#roomLiveRefreshBtn):disabled{opacity:.65;cursor:wait}
 #roomDashboard .room-live-count{margin:8px 0}
-#roomHistory button.session-row{display:block;width:100%;text-align:left;font:inherit;touch-action:manipulation}
+#roomHistory button.session-row{
+  appearance:none;-webkit-appearance:none;background:transparent;
+  display:block;width:100%;text-align:left;font:inherit;touch-action:manipulation;
+}
 #roomHistory button.session-row .session-result{display:block}
 dialog.history-dialog{
   width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;color:inherit;
