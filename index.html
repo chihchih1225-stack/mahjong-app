@@ -9900,7 +9900,7 @@ async function deleteCurrentRoom(){
 async function deleteSessionById(id){
   ensureAppData()
   const ss=appData.sessions.find(s=>s.id===id)
-  if(!ss) return
+  if(!ss||ss.historyMerged) return
   const date=new Date(ss.startedAt||ss.createdAt).toLocaleDateString('zh-TW')
   const remote=!!ss.remote
   const msg=remote
@@ -10115,6 +10115,120 @@ function v37HistorySyncNotice(roomId,message){
   if(!notice){notice=document.createElement('div');notice.id='roomHistorySyncStatus';notice.className='notice';notice.setAttribute('role','status');history.before(notice)}
   notice.textContent=message
 }
+// Historical projection only. Use both the saved per-hand balances and a recorded
+// settlement to resolve a repeated hand number. Never repair PocketBase on read.
+function v197HistoryMoney(raw,players,aliases){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null
+  const values=new Map()
+  for(const [key,n] of Object.entries(raw)){
+    const name=aliases.get(key)||canonicalPlayerName(key)
+    if(!players.includes(name)||values.has(name)||!Number.isSafeInteger(n))return null
+    values.set(name,n)
+  }
+  if(values.size!==players.length||[...values.values()].reduce((a,b)=>a+b,0)!==0)return null
+  return players.map(name=>values.get(name))
+}
+function v197HistoryPaymentsAgree(hand,players,changes){
+  const w=players.indexOf(hand.winner),d=players.indexOf(hand.discarder)
+  if(hand.result==='流局')return !hand.winner&&!hand.discarder&&changes.every(n=>n===0)
+  if(w<0)return false
+  if(hand.result==='胡牌')return d>=0&&d!==w&&changes[w]>0&&changes[d]===-changes[w]&&changes.every((n,i)=>i===w||i===d||n===0)
+  if(hand.result==='自摸')return !hand.discarder&&changes.every((n,i)=>i===w?n>0:n<0)
+  if(hand.result==='詐胡')return changes.every((n,i)=>i===w?n<0:n>0)
+  return false
+}
+function v197VerifyHistoryHands(ss,nets){
+  const players=[...new Set(ss.players)]
+  const aliases=new Map()
+  for(const wind of winds){
+    const seat=ss.seatMap?.[wind],current=ss.cashflowSeatNames?.[wind]
+    if(current&&seat?.name)aliases.set(seat.name,current)
+    if(current&&seat?.player_id)aliases.set(seat.player_id,current)
+  }
+  for(const [raw,current] of ss.historyAliases||[])if(current)aliases.set(raw,current)
+  const final=v197HistoryMoney(nets,players,aliases)
+  if(players.length!==4||!final||!ss.hands.length)return null
+  const byNumber=new Map()
+  for(const hand of ss.hands){
+    const no=hand.historyNumber,change=v197HistoryMoney(hand.changes,players,aliases),after=v197HistoryMoney(hand.balancesAfter,players,aliases)
+    if(!Number.isSafeInteger(no)||no<1||!change||!after||!v197HistoryPaymentsAgree(hand,players,change))return null
+    if(!byNumber.has(no))byNumber.set(no,new Map())
+    const key=JSON.stringify([hand.round,hand.result,hand.dealer,hand.repeats,hand.winner,hand.discarder,hand.tai,hand.patterns,change,after])
+    const options=byNumber.get(no)
+    if(!options.has(key))options.set(key,{hand,change,after})
+  }
+  if(byNumber.size+1!==ss.historyNextHand)return null
+  let states=[{opening:null,after:null,choices:[]}]
+  for(let no=1;no<=byNumber.size;no++){
+    const options=byNumber.get(no)
+    if(!options)return null
+    const next=[]
+    for(const state of states)for(const option of options.values()){
+      const before=option.after.map((n,i)=>n-option.change[i])
+      if(state.after&&state.after.some((n,i)=>n!==before[i]))continue
+      next.push({opening:state.opening||before,after:option.after,choices:[...state.choices,option]})
+      if(next.length>128)return null
+    }
+    if(!next.length)return null
+    states=next
+  }
+  const matches=states.filter(s=>s.after.every((n,i)=>n-s.opening[i]===final[i]))
+  if(matches.length!==1)return null
+  const named=values=>Object.fromEntries(players.map((p,i)=>[p,values[i]]))
+  return matches[0].choices.map(({hand,change,after})=>({...hand,changes:named(change),balancesAfter:named(after)}))
+}
+function v197ProjectRoomHistory(shared,roomName){
+  const byRoomHistoryDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})
+  const localMinute=ss=>{
+    const dt=new Date(ss.startedAt||ss.createdAt)
+    return Number.isFinite(+dt)?byRoomHistoryDay.format(dt).replace(' ','T'):''
+  }
+  const sameNets=(ss,nets)=>{
+    const a=sessionNets(ss),keys=Object.keys(nets)
+    return Object.keys(a).length===keys.length&&keys.every(p=>Object.hasOwn(a,p)&&a[p]===nets[p])
+  }
+  const suppressed=new Set(),combined=[]
+  if(String(roomName||'').trim()==='Friday Night !'){
+    // These are the three verified 10/29 tables. 同日同分鐘本身不是合併依據.
+    const targets=[
+      ['2026-10-29T21:47',{'場主':-1080,'飛帆':-180,'麻俠':2120,'威':-860}],
+      ['2026-10-29T23:12',{'場主':760,'飛帆':-340,'麻俠':160,'威':-580}],
+      ['2026-10-30T00:21',{'場主':-700,'飛帆':-40,'麻俠':300,'威':440}]
+    ]
+    for(const [minute,nets] of targets){
+      const roster=Object.keys(nets)
+      const candidates=shared.filter(ss=>ss.tableNumber===1&&ss.stake==='100/20'&&localMinute(ss)===minute&&
+        ss.players.length===4&&new Set(ss.players).size===4&&ss.players.every(p=>roster.includes(p)))
+      const originals=candidates.filter(ss=>ss.hands.length&&ss.place==='秧玥'&&(!ss.historyHasFinal||sameNets(ss,nets)))
+      const summaries=candidates.filter(ss=>!ss.hands.length&&ss.historyHasFinal&&['秧玥','飛帆家'].includes(ss.place)&&sameNets(ss,nets))
+      const confirmed=summaries.filter(ss=>ss.place==='秧玥')
+      if(originals.length!==1||confirmed.length!==1)continue
+      const original=originals[0],saved=confirmed[0]
+      if(summaries.some(ss=>ss.roomId!==original.roomId))continue
+      const hands=v197VerifyHistoryHands(original,sessionNets(saved))
+      if(!hands)continue
+      combined.push({...original,id:'v197-merged-'+original.id,place:'秧玥',nets:sessionNets(saved),hands,remote:false,
+        historyMerged:true,historyDuplicates:original.hands.length-hands.length})
+      for(const ss of [original,...summaries])suppressed.add(ss.id)
+    }
+  }
+  // Preserve legacy replacement behaviour for unrelated records.
+  const byIdentity=new Map()
+  for(const ss of shared){
+    if(suppressed.has(ss.id))continue
+    const names=ss.players.map(canonicalPlayerName).sort().join('|')
+    const key=[ss.roomId||'',ss.tableNumber,String(ss.startedAt||ss.createdAt||'').slice(0,19),String(ss.stake||''),names].join('§')
+    byIdentity.set(key,ss)
+  }
+  return [...byIdentity.values(),...combined].map(ss=>{
+    const {historyHasFinal,historyNextHand,historyAliases,...view}=ss
+    if(view.historyMerged||!view.hands.length)return view
+    const repeated=view.hands.length-new Set(view.hands.map(h=>h.historyNumber)).size
+    if(!repeated)return view
+    const hands=historyHasFinal?v197VerifyHistoryHands(ss,sessionNets(ss)):null
+    return hands?{...view,hands,historyDuplicates:repeated}:{...view,historyUnverifiedRepeats:repeated}
+  })
+}
 async function v37LoadSharedRoomHistory(roomId=currentRoomId,force=false){
   if(!roomId || !pbAuth?.token) return []
   if(!force && v37RoomHistoryLoaded.has(roomId)) return roomSessions(roomId)
@@ -10146,7 +10260,7 @@ async function v37LoadSharedRoomHistory(roomId=currentRoomId,force=false){
         round:h.round||'',result:({win:'胡牌',selfdraw:'自摸',draw:'流局',fraud:'詐胡'})[h.result]||h.result,
         winner:canonicalRoomPlayerName(byId[h.winner],roomPlayers),discarder:canonicalRoomPlayerName(byId[h.discarder],roomPlayers),tai:Number(h.tai||0),
         patterns:h.patterns||[],changes:h.payments||{},balancesAfter:h.balances_after||{},
-        dealer:canonicalRoomPlayerName(byId[h.dealer],roomPlayers),repeats:Number(h.dealer_repeats||0)
+        dealer:canonicalRoomPlayerName(byId[h.dealer],roomPlayers),repeats:Number(h.dealer_repeats||0),historyNumber:Number(h.hand_number||0)
       }))
       const last=remoteHands[remoteHands.length-1]
       // V70：完整牌局以最後一手 balances_after 為準；沒有逐手資料的歷史牌局改讀 game_sessions.final_balances。
@@ -10189,72 +10303,24 @@ async function v37LoadSharedRoomHistory(roomId=currentRoomId,force=false){
           return name?[[wind,name]]:[]
         })),
         seriesId:rs.seat_map?._series_id||'',seriesIndex:Number(rs.seat_map?._series_index||0),seriesStartedAt:rs.seat_map?._series_started_at||'',
-        place:rs.place||'',stake:rs.stake||'',mode:remoteHands.length?'detailed':'final',players,nets,hands,remote:true
+        place:rs.place||'',stake:rs.stake||'',mode:remoteHands.length?'detailed':'final',players,nets,hands,remote:true,
+        historyHasFinal:hasFinalBalances,historyNextHand:Number(rs.hand_number||0),
+        historyAliases:(rs.players||[]).flatMap(id=>{
+          const rp=byId[id],current=canonicalRoomPlayerName(rp,roomPlayers)
+          return current?[[id,current],[rp?.display_name,current]].filter(([raw])=>raw):[]
+        })
       }
     })
-    // V141：不再用 V140 localStorage 指紋隱藏舊牌局（曾造成多筆誤隱藏）。
-    // 同一房間、同一開始秒數、同底台、同四位玩家視為同一將；若 V140 已建立 replacement，只保留最後讀到的一筆。
-    const sharedByIdentity=new Map()
-    shared.forEach(ss=>{
-      const names=(ss.players||Object.keys(sessionNets(ss)||{})).map(canonicalPlayerName).sort().join('|')
-      const key=[ss.roomId||'',String(ss.startedAt||ss.createdAt||'').slice(0,19),String(ss.stake||''),names].join('§')
-      sharedByIdentity.set(key,ss)
-    })
-    const visibleShared=[...sharedByIdentity.values()]
+    const visibleShared=v197ProjectRoomHistory(shared,room?.name)
     try{localStorage.removeItem(V140_HIDDEN_LEGACY_KEY)}catch(e){}
     ensureAppData()
-    // PocketBase 房間只保留共同遠端歷史；避免每支手機自己的 localStorage 混進房間統計。
+    // Keep only this room's shared history. Other rooms and active scoring are untouched.
     appData.sessions=appData.sessions.filter(x=>x.roomId!==roomId || !room?.pocketbase)
     appData.sessions.push(...visibleShared)
-    // V143：三筆舊牌局精準去重。
-    // 同一房間＋同一分鐘：保留「四人完整且合計為 0」的修正版，
-    // 只排除缺麻俠結算的舊異常列；不新增/修改/刪除 PocketBase。
-    const v143RoomName=String(room?.name||'').trim()
-    if(v143RoomName==='Friday Night !'){
-      const targets=[
-        {key:'2026-10-29T21:47',at:'2026-10-29T21:47:40+08:00',nets:{'場主':-1080,'飛帆':-180,'麻俠':2120,'威':-860}},
-        {key:'2026-10-29T23:12',at:'2026-10-29T23:12:19+08:00',nets:{'場主':760,'飛帆':-340,'麻俠':160,'威':-580}},
-        {key:'2026-10-30T00:21',at:'2026-10-30T00:21:56+08:00',nets:{'場主':-700,'飛帆':-40,'麻俠':300,'威':440}}
-      ]
-      const localMinute=v=>{
-        const d=new Date(v);if(Number.isNaN(d.getTime()))return ''
-        return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(d).replace(' ','T')
-      }
-      const exactGood=(ss,target)=>{
-        const n=sessionNets(ss)||{}
-        return Object.entries(target.nets).every(([name,val])=>Number(n[name])===Number(val)) &&
-          Object.values(target.nets).reduce((a,b)=>a+Number(b),0)===0
-      }
-      targets.forEach((r,idx)=>{
-        const candidates=appData.sessions.filter(ss=>ss.roomId===roomId && localMinute(ss.startedAt||ss.createdAt)===r.key)
-        const good=candidates.find(ss=>exactGood(ss,r))
-        if(good){
-          // 精準保留修正版，僅移除同分鐘的缺人/不平衡舊列。
-          appData.sessions=appData.sessions.filter(ss=>{
-            if(ss===good)return true
-            if(ss.roomId!==roomId || localMinute(ss.startedAt||ss.createdAt)!==r.key)return true
-            const n=sessionNets(ss)||{}
-            const hasAll=Object.keys(r.nets).every(name=>Object.prototype.hasOwnProperty.call(n,name))
-            const sum=Object.values(n).reduce((a,b)=>a+Number(b||0),0)
-            return hasAll && sum===0
-          })
-        }else{
-          // 若修正版真的不存在，才在本機資料層補一筆；不寫 PB。
-          appData.sessions=appData.sessions.filter(ss=>!(ss.roomId===roomId && localMinute(ss.startedAt||ss.createdAt)===r.key))
-          appData.sessions.push({
-            id:`v143-rescue-${idx+1}`,roomId,roomName:room?.name||'Friday Night !',
-            createdAt:r.at,startedAt:r.at,endedAt:'',
-            tableNumber:1,seatMap:{},seriesId:'v143-legacy-20261029',seriesIndex:idx+1,seriesStartedAt:targets[0].at,
-            place:'',stake:'100/20',mode:'final',
-            players:['場主','飛帆','麻俠','威'],nets:r.nets,hands:[],remote:false,v143Rescue:true
-          })
-        }
-      })
-    }
     persistAppData()
     v37RoomHistoryLoaded.add(roomId)
     v37HistorySyncNotice(roomId,'')
-    return shared
+    return visibleShared
   })().catch(error=>{
     v37RoomHistoryLoaded.delete(roomId)
     if(historyAccount===pbAuth?.record?.id)v37HistorySyncNotice(roomId,'歷史未完整載入，已保留上次結果。請重新整理再試。')
@@ -10898,11 +10964,12 @@ function v1852SessionHandsHtml(ss){
     const result=String(h.result||'未記錄')
     const desc=result==='胡牌'?String(h.winner||'')+' 胡牌・'+String(h.discarder||'')+' 放槍':result==='自摸'?String(h.winner||'')+' 自摸':result
     const entries=Object.entries(changes).filter(([,n])=>Number.isFinite(Number(n))).map(([name,n])=>'<span style="white-space:nowrap">'+escapeHtml(canonicalPlayerName(name))+' '+money(Number(n))+'</span>').join('・')
-    const round=String(h.round||'第 '+(i+1)+' 把')
+    const no=h.historyNumber||i+1
+    const round=String(h.round||'第 '+no+' 把')
     const dealer=h.dealer?'・莊家 '+escapeHtml(canonicalPlayerName(h.dealer)):''
     const tai=(result==='胡牌'||result==='自摸')?'・'+Number(h.tai||0)+' 台':''
     const patterns=Array.isArray(h.patterns)&&h.patterns.length?'・'+h.patterns.map(escapeHtml).join('、'):''
-    return '<div style="padding:12px;border:1px solid var(--line);border-radius:14px;margin:9px 0"><b>第 '+(i+1)+' 把・'+escapeHtml(round)+'</b><div style="margin-top:5px">'+escapeHtml(desc)+tai+dealer+patterns+'</div><div class="muted" style="margin-top:6px;line-height:1.8">'+(entries||'此把沒有可顯示的金額明細')+'</div></div>'
+    return '<div style="padding:12px;border:1px solid var(--line);border-radius:14px;margin:9px 0"><b>第 '+no+' 把・'+escapeHtml(round)+'</b><div style="margin-top:5px">'+escapeHtml(desc)+tai+dealer+patterns+'</div><div class="muted" style="margin-top:6px;line-height:1.8">'+(entries||'此把沒有可顯示的金額明細')+'</div></div>'
   }).join('')+'</section>'
 }
 function historyCashflowSeries(sessions){
@@ -10946,6 +11013,8 @@ function historyCashflowData(sessions){
   // A saved snapshot is cumulative. If a leg is missing, do not mix its snapshot
   // with settlement totals from a smaller set of rounds.
   const hasSeriesGaps=ordered.some((ss,i)=>Number(ss.seriesIndex)>0&&Number(ss.seriesIndex)!==i+1)
+  // A snapshot recorded before reconciliation can still include the extra hand.
+  const preferReconciledHands=ordered.some(ss=>ss.historyDuplicates||ss.historyMerged)
   ordered.forEach((ss,i)=>{
     const nets=sessionNets(ss)
     const known=new Map()
@@ -10973,7 +11042,7 @@ function historyCashflowData(sessions){
       hasDetail=hasDetail||knownHand
       completeHands=completeHands&&knownHand
     }
-    const snapshot=hasSeriesGaps?null:mergeLiveCashflowSnapshot(ss.seatMap?._series_cashflow_base,ss.seatMap?._series_cashflow_snapshot)
+    const snapshot=hasSeriesGaps||preferReconciledHands?null:mergeLiveCashflowSnapshot(ss.seatMap?._series_cashflow_base,ss.seatMap?._series_cashflow_snapshot)
     const saved=matrix()
     let hasSavedTransfer=false
     Object.entries(snapshot||{}).forEach(([from,row])=>Object.entries(row||{}).forEach(([to,amount])=>{
@@ -11031,6 +11100,13 @@ function showSessionDetail(id,parent=null){
   const cashflowHtml=historyCashflowHtml(historyCashflowThrough(record).map(v195HistoryView))
   const statsHtml=sessionDetailStatsHtml(ss)
   const perHandHtml=v1852SessionHandsHtml(ss)
+  const historyNotes=[
+    ss.historyMerged?'合併核對原始逐把與秧玥結算，這一將只計一次。':'',
+    ss.historyDuplicates?`已用逐把餘額與正式結算核對 ${ss.historyDuplicates} 筆同把紀錄，各把只計一次。`:'',
+    ss.historyUnverifiedRepeats?'有同把紀錄尚未核對，保留原始明細，請以上方結算為準。':''
+  ].filter(Boolean)
+  const historyNote=historyNotes.length?`<div class="career-note" style="margin-top:8px">${historyNotes.join(' ')} 原始資料未修改。</div>`:''
+  const deleteButton=ss.historyMerged?'':`<button class="secondary danger-soft session-delete-btn" onclick="deleteSessionById('${ss.id}')">刪除這一將</button>`
   const chartPlayers=[...new Set([...(ss.players||[]),...Object.keys(sessionNets(ss))])]
   const settledNets=sessionNets(ss)
   const handRunning=Object.fromEntries(chartPlayers.map(p=>[p,(ss.hands||[]).reduce((sum,h)=>sum+Number(h?.changes?.[p]||0),0)]))
@@ -11039,7 +11115,7 @@ function showSessionDetail(id,parent=null){
   const chartHands=chartNeedsCorrection?[...(ss.hands||[]),{result:'結算校正',round:'正式結算',changes:correction}]:ss.hands||[]
   const handsHtml=(ss.hands||[]).length?`<div style="margin-top:16px"><h3>本場輸贏折線圖</h3><div class="trend-chart">${trendChartHtml(chartHands,chartPlayers,true)}</div>${chartNeedsCorrection?'<div class="career-note" style="margin-top:8px">最後一點為正式結算校正（不是新增牌局）；逐把資料與正式結算均未修改。</div>':''}</div>`:''
   const div=document.createElement('dialog'); div.id='sessionDetailModal'; div.className='modal history-dialog';div.setAttribute('aria-label','歷史牌局明細')
-  div.innerHTML=`<div class="modal-box session-detail-box" style="max-width:720px"><div class="toprow session-detail-sticky"><div><div class="muted">${escapeHtml(ti.range)}</div><h2 style="margin:3px 0">${ss.roomName||'牌局'}</h2><div class="session-duration-chip">⏱️ 本場耗時 ${escapeHtml(ti.duration)}</div></div><div class="modal-nav-actions"><button class="session-back-btn" data-v188-close>${parent?.id==='v132SeriesModal'?'← 返回連打合計':parent?.id==='roomMemberStatsModal'?'← 返回歷史戰績':parent?.id==='v188PairModal'?'← 返回同桌明細':'← 返回房間'}</button><button class="modal-close-round" data-v188-close aria-label="關閉">×</button></div></div><div class="career-note">${ss.stake||''}${ss.place?'・'+ss.place:''}</div><div style="margin-top:14px">${rows}${missingScoreHtml}${totalHtml}</div>${cashflowHtml}${statsHtml}${handsHtml}${perHandHtml}<button class="secondary danger-soft session-delete-btn" onclick="deleteSessionById('${ss.id}')">刪除這一將</button></div>`
+  div.innerHTML=`<div class="modal-box session-detail-box" style="max-width:720px"><div class="toprow session-detail-sticky"><div><div class="muted">${escapeHtml(ti.range)}</div><h2 style="margin:3px 0">${ss.roomName||'牌局'}</h2><div class="session-duration-chip">⏱️ 本場耗時 ${escapeHtml(ti.duration)}</div></div><div class="modal-nav-actions"><button class="session-back-btn" data-v188-close>${parent?.id==='v132SeriesModal'?'← 返回連打合計':parent?.id==='roomMemberStatsModal'?'← 返回歷史戰績':parent?.id==='v188PairModal'?'← 返回同桌明細':'← 返回房間'}</button><button class="modal-close-round" data-v188-close aria-label="關閉">×</button></div></div><div class="career-note">${ss.stake||''}${ss.place?'・'+ss.place:''}</div><div style="margin-top:14px">${rows}${missingScoreHtml}${totalHtml}</div>${historyNote}${cashflowHtml}${statsHtml}${handsHtml}${perHandHtml}${deleteButton}</div>`
   v188OpenLayer(div,parent)
 }
 
@@ -13992,7 +14068,7 @@ function v132OpenSeries(ids){
   }
 }
 function v132EditSession(id){
-  const ss=appData.sessions.find(s=>String(s.id)===String(id));if(!ss)return
+  const ss=appData.sessions.find(s=>String(s.id)===String(id));if(!ss||ss.historyMerged)return
   const old=document.getElementById('v132EditSessionModal');if(old)old.remove()
   const names=ss.players?.length?ss.players:Object.keys(sessionNets(ss));const nets=sessionNets(ss)
   const d=new Date(ss.startedAt||ss.createdAt||Date.now());const local=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
@@ -14011,7 +14087,7 @@ function v141ToggleNetSign(btn){
   input.value=v.startsWith('-')?v.slice(1):('-'+v);input.dispatchEvent(new Event('input',{bubbles:true}));input.focus()
 }
 async function v132SaveSessionEdit(id){
-  const ss=appData.sessions.find(s=>s.id===id);if(!ss)return
+  const ss=appData.sessions.find(s=>s.id===id);if(!ss||ss.historyMerged)return
   const inputs=[...document.querySelectorAll('#v132EditSessionModal .v132EditNet')];const nets={};inputs.forEach(x=>nets[decodeURIComponent(x.dataset.name)]=Number(x.value)||0)
   const total=Object.values(nets).reduce((a,b)=>a+b,0);if(total!==0){const b=document.getElementById('v132EditCheck');if(b)b.innerHTML=`⚠️ 四人合計 ${money(total)}，必須為 0 才能儲存`;return}
   const at=document.getElementById('v132EditAt')?.value;const started=at?new Date(at).toISOString():(ss.startedAt||ss.createdAt)

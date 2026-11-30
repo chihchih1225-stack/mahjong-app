@@ -54,6 +54,43 @@ async function check(browser,options){
       const rows=data=>Object.fromEntries(data.rows.map(r=>[r.from,{
         against:Object.fromEntries(data.names.map((n,i)=>[n,r.against[i]])),total:r.total,unexplained:r.unexplained
       }]));
+      const handBase=(historyNumber,changes,balancesAfter,more={})=>({historyNumber,round:'東1',result:'胡牌',dealer:'甲',
+        winner:'甲',discarder:'乙',tai:0,patterns:[],changes,balancesAfter,...more});
+      const opening={甲:200,乙:-200,丙:0,丁:0};
+      const firstA=handBase(1,{甲:120,乙:-120,丙:0,丁:0},{甲:320,乙:-320,丙:0,丁:0});
+      const firstWrong=handBase(1,{甲:100,乙:-100,丙:0,丁:0},{甲:300,乙:-300,丙:0,丁:0});
+      const secondA=handBase(2,{甲:-60,乙:60,丙:0,丁:0},{甲:260,乙:-260,丙:0,丁:0},{winner:'乙',discarder:'甲'});
+      const duplicate={id:'duplicate',roomId:'room',tableNumber:1,stake:'100/20',startedAt:a.startedAt,players,historyNextHand:3,
+        historyHasFinal:true,nets:{甲:60,乙:-60,丙:0,丁:0},hands:[firstWrong,firstA,secondA],
+        seatMap:{_series_cashflow_snapshot:{乙:{甲:240},甲:{乙:60}}}};
+      const exact={...duplicate,hands:[firstA,structuredClone(firstA),secondA]};
+      const ambiguous={...duplicate,hands:[firstA,{...firstA,tai:1},secondA]};
+      const noFinal={...duplicate,historyHasFinal:false};
+      const badPayments={...duplicate,hands:[firstA,{...firstA,winner:'丙'},secondA]};
+      const kept=a=>v197ProjectRoomHistory([a],'測試房')[0];
+      const beforeVerify=JSON.stringify([duplicate,exact,ambiguous,noFinal,badPayments,opening]);
+      const duplicateVerification={
+        unique:kept(duplicate),exact:kept(exact),ambiguous:kept(ambiguous),noFinal:kept(noFinal),badPayments:kept(badPayments),
+        correctedCashflow:rows(historyCashflowData([kept(duplicate)])),
+        beforeUnchanged:beforeVerify===JSON.stringify([duplicate,exact,ambiguous,noFinal,badPayments,opening])
+      };
+      const legacyPlayers=['場主','飛帆','麻俠','威'];
+      const legacyNets={'場主':-1080,'飛帆':-180,'麻俠':2120,'威':-860};
+      const source={id:'source-leg',roomId:'room',startedAt:'2026-10-29T13:47:30Z',tableNumber:1,stake:'100/20',
+        place:'秧玥',players:legacyPlayers,historyHasFinal:false,historyNextHand:2,hands:[
+          {historyNumber:1,result:'自摸',winner:'麻俠',changes:legacyNets,balancesAfter:legacyNets}
+        ],nets:{}};
+      const right={...source,id:'summary-right',startedAt:'2026-10-29T13:47:00Z',nets:legacyNets,hands:[],historyHasFinal:true};
+      const wrong={...right,id:'summary-wrong',place:'飛帆家'};
+      const unrelated={...right,id:'different-table',tableNumber:2};
+      const legacyInput=[source,right,wrong,unrelated];
+      const legacyBefore=JSON.stringify(legacyInput);
+      const legacyVerification={
+        combined:v197ProjectRoomHistory(legacyInput,'Friday Night !'),
+        otherRoom:v197ProjectRoomHistory(legacyInput,'測試房'),
+        missingProof:v197ProjectRoomHistory([source,wrong,unrelated],'Friday Night !'),
+        beforeUnchanged:legacyBefore===JSON.stringify(legacyInput)
+      };
       const read=selector=>{
         const root=document.querySelector(selector);
         const table=root.querySelector('table');
@@ -99,7 +136,7 @@ async function check(browser,options){
       const netRoster=inspect(['leg1','leg2','leg3']);
       appData.sessions=[a,b,empty,single];
       v132OpenSeries(['leg2','leg1']);
-      return {one,old,first,second,series,unchanged,rotated,rotatedLedger,partial,netRoster,
+      return {one,old,first,second,series,unchanged,rotated,rotatedLedger,partial,netRoster,duplicateVerification,legacyVerification,
         singleCards,seriesCards,singleHands,migiTotal:aggregateSessions([single]).find(row=>row.name==='甲')?.migi,
         noLiveStateChange:balances.外部1===9999&&liveViewerMode&&P[0]==='外部1',
         normal:rows(historyCashflowData([a,b])),official,
@@ -112,6 +149,30 @@ async function check(browser,options){
     assert.ok(one.beforeStats&&series.beforeStats);
     assert.equal(results.singleCards.length,4);
     assert.equal(results.seriesCards.length,5);
+    const {duplicateVerification:dv,legacyVerification:lv}=results;
+    assert.ok(dv.beforeUnchanged&&lv.beforeUnchanged);
+    for(const verified of [dv.unique,dv.exact]){
+      assert.equal(verified.historyDuplicates,1);
+      assert.equal(verified.hands.length,2);
+      assert.equal(verified.hands[0].changes.甲,120);
+      assert.equal(verified.nets.甲,60);
+    }
+    for(const pending of [dv.ambiguous,dv.noFinal,dv.badPayments]){
+      assert.equal(pending.historyUnverifiedRepeats,1);
+      assert.equal(pending.hands.length,3);
+    }
+    assert.equal(dv.correctedCashflow.甲.against.乙,60);
+    assert.equal(dv.correctedCashflow.甲.unexplained,0);
+    assert.equal(lv.combined.length,2);
+    const composite=lv.combined.find(s=>s.historyMerged);
+    assert.equal(composite.place,'秧玥');
+    assert.equal(composite.hands.length,1);
+    assert.equal(composite.nets.麻俠,2120);
+    assert.equal(composite.remote,false);
+    assert.ok(lv.combined.some(s=>s.id==='different-table'));
+    assert.equal(lv.otherRoom.some(s=>s.historyMerged),false);
+    assert.ok(lv.missingProof.some(s=>s.id==='source-leg'));
+    assert.equal(lv.missingProof.some(s=>s.historyMerged),false);
     const {rotated,rotatedLedger,partial,netRoster}=results;
     assert.deepEqual(rotated.displayedLegs,['leg1','leg2','leg3']);
     assert.match(rotated.cards.乙,/出場 1 將[\s\S]*被自摸 1次[\s\S]*被誰自摸：甲 1次/);
