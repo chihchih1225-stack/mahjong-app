@@ -43,6 +43,33 @@ async function open(browser,options){
 async function readOnly(browser,options){
   const {p,errors,writes}=await open(browser,options);
   try{
+    const roomActions=await p.evaluate(()=>{
+      const refresh=document.getElementById('roomRefreshBtn'),home=document.getElementById('roomHomeBtn');
+      const remove=document.getElementById('deleteRoomBtn');
+      const read=el=>{
+        const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+        return {width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,color:style.backgroundColor,font:style.fontSize};
+      };
+      const normal=[read(refresh),read(home)];
+      refresh.textContent='更新中…'; refresh.disabled=true;
+      const loading=[read(refresh),read(home)];
+      refresh.textContent='↻ 更新房間'; refresh.disabled=false;
+      remove.classList.remove('hidden');
+      const owner=[read(refresh),read(home),read(remove)];
+      remove.classList.add('hidden');
+      return {normal,loading,owner,width:innerWidth};
+    });
+    for(const [refresh,home] of [roomActions.normal,roomActions.loading,roomActions.owner]){
+      assert.ok(Math.abs(refresh.width-home.width)<1 && refresh.width>=100,JSON.stringify(roomActions));
+      assert.equal(refresh.height,home.height);
+      assert.ok(refresh.height>=48);
+      assert.equal(refresh.font,home.font);
+      assert.notEqual(refresh.color,home.color);
+      assert.ok(refresh.left>=0 && home.right<=roomActions.width+1);
+    }
+    assert.equal(roomActions.normal[0].width,roomActions.loading[0].width);
+    assert.equal(roomActions.normal[0].width,roomActions.owner[0].width);
+    assert.ok(roomActions.owner[2].top>roomActions.owner[1].top);
     assert.equal(await p.locator('#pageUtilityBar .utility-refresh').count(),0);
     assert.equal(await p.getByRole('button',{name:'↻ 重新整理',exact:true}).count(),1);
     assert.equal(await p.locator('#v48PlayerA,#v48PlayerB').count(),0);

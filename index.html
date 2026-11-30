@@ -2002,10 +2002,10 @@ main{padding-bottom:74px}
 #roomDashboard .room-dashboard-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;width:100%}
 #roomDashboard .room-dashboard-identity{min-width:0;width:auto}
 #roomDashboard .room-dashboard-identity h2{overflow-wrap:anywhere}
-#roomDashboard .room-dashboard-actions{display:grid;grid-template-columns:max-content max-content;grid-template-rows:auto auto;align-items:start;justify-content:end;gap:7px;width:auto;min-height:82px}
-#roomDashboard .room-dashboard-actions .nav-action{min-height:38px;padding:8px 9px;font-size:12px;white-space:nowrap}
-#roomDashboard .room-dashboard-actions #deleteRoomBtn{grid-column:2;grid-row:2;justify-self:end;margin:0!important;padding:6px 9px;min-height:32px;font-size:12px;white-space:nowrap}
-@media(max-width:390px){#roomDashboard .room-dashboard-header{gap:5px}#roomDashboard .room-dashboard-actions{gap:5px}#roomDashboard .room-dashboard-actions .nav-action{font-size:11px;padding:7px 6px;min-height:36px}#roomDashboard .room-dashboard-actions #deleteRoomBtn{font-size:11px;padding:5px 7px}}
+#roomDashboard .room-dashboard-actions{display:grid;grid-template-columns:minmax(108px,max-content);align-items:start;gap:7px}
+#roomDashboard .room-dashboard-actions .nav-action{width:100%;height:48px;margin:0;padding:8px 12px;font-size:15px;font-weight:850;border-radius:12px;white-space:nowrap;touch-action:manipulation}
+#roomDashboard .room-dashboard-actions #deleteRoomBtn{grid-column:1/-1;justify-self:end;margin:0!important;padding:6px 9px;min-height:32px;font-size:12px;white-space:nowrap}
+@media(max-width:390px){#roomDashboard .room-dashboard-header{gap:5px}#roomDashboard .room-dashboard-actions{gap:5px}}
 
 /* 2026-11-07 投影操作易讀性：僅影響投影，正式計分資料不變 */
 html body #game.projection-mode .game-chart-card{display:none!important}
@@ -2685,7 +2685,8 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
     <div class="room-dashboard-header">
       <div class="room-dashboard-identity"><div class="muted">ROOM</div><h2 id="roomDashboardTitle" style="margin:3px 0 0"></h2><div id="roomInviteCodeDisplay" class="muted" style="margin-top:5px"></div></div>
       <div class="room-dashboard-actions">
-        <button id="roomRefreshBtn" type="button" class="nav-action" onclick="refreshCurrentRoom()">↻ 更新房間</button><button class="nav-action" onclick="show('home')">⌂ 回到首頁</button>
+        <button id="roomRefreshBtn" type="button" class="nav-action" onclick="refreshCurrentRoom()">↻ 更新房間</button>
+        <button id="roomHomeBtn" type="button" class="nav-action" onclick="show('home')">⌂ 回到首頁</button>
         <button id="deleteRoomBtn" class="link hidden" style="color:#b94f5f;background:#fff0f2" onclick="deleteCurrentRoom()">刪除房間</button>
       </div>
     </div>
@@ -14929,12 +14930,11 @@ projectionPhoneMedia.addEventListener('change',syncPhoneProjection)
 syncPhoneProjection()
 </script>
 <style>
-#roomDashboard :is(#roomRefreshBtn,#roomLiveRefreshBtn,.room-live-watch){
+#roomDashboard :is(#roomLiveRefreshBtn,.room-live-watch){
   min-height:48px;font-size:15px;font-weight:850;touch-action:manipulation;
   border-radius:12px;white-space:nowrap;padding:8px 12px;
 }
-#roomDashboard #roomRefreshBtn{grid-column:1/-1;grid-row:1;width:100%;color:#382952;background:#e6dcf3}
-#roomDashboard .room-dashboard-actions button[onclick="show('home')"]{grid-column:1;grid-row:2}
+#roomDashboard #roomRefreshBtn{color:#382952;background:#e6dcf3}
 #roomDashboard #roomLiveRefreshBtn{width:auto;min-width:107px;color:#3d3155;background:#ece3f8}
 #roomDashboard .room-live-row{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(111px,auto);align-items:center;
@@ -14960,7 +14960,7 @@ dialog.app-dialog-backdrop{
 dialog.app-dialog-backdrop::backdrop{background:transparent}
 @media(max-width:360px){
   #roomDashboard .room-dashboard-header{display:grid;grid-template-columns:minmax(0,1fr)}
-  #roomDashboard .room-dashboard-actions{justify-content:stretch;grid-template-columns:minmax(0,1fr) auto}
+  #roomDashboard .room-dashboard-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 </style>
 </body>
