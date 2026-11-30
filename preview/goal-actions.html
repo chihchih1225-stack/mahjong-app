@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>我的目標｜按鈕預覽</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:22px 14px;font-family:system-ui,sans-serif;background:linear-gradient(160deg,#ebedf7,#fcf5f3);min-height:100vh;color:#4b414e}
+main{max-width:430px;margin:auto}
+h1{font-size:26px;margin:3px 0 12px}
+p{font-size:14px;color:#695e73;line-height:1.55}
+.card{padding:14px;margin:16px 0;background:white;border-radius:20px;border:1px solid #e5e0ea}
+.goal-item{padding:12px;background:#fffdf9;border-radius:18px;border:1px solid #e6e1dd}
+.goal-item+.goal-item{margin-top:12px}
+.goal-wrap{display:flex;gap:16px;align-items:center;margin-top:10px}
+.goal-ring{display:grid;place-items:center;border-radius:50%;width:80px;height:80px;border:10px solid #f1eee6;font-weight:950}
+.goal-current{font-size:23px;font-weight:950}
+.goal-target{font-size:13px;color:#6f626d;margin-top:3px}
+/* Goal buttons are a horizontal group, not the full-width stacked .secondary buttons. */
+#home .goal-item-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+#home .goal-item-name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:950;font-size:15px}
+#home .goal-actions{display:grid;grid-template-columns:repeat(2,minmax(56px,1fr));align-items:stretch;gap:7px;flex:none}
+#home .goal-actions>.goal-action{display:grid;place-items:center;min-height:44px;width:100%;margin:0;padding:0 9px;border:1px solid #e7e3f2;border-radius:12px;background:#efedf9;color:#455378;font:inherit;font-size:13px;font-weight:800;line-height:1.15;white-space:nowrap;cursor:pointer}
+
+</style>
+<main id="home"><h1>我的目標</h1><p>已統一「修改」和「刪除」的大小與位置。下面是版面示範，不會改到你的資料。</p>
+<div class="card">
+<div class="goal-item"><div class="goal-item-head"><div class="goal-item-name">6000!</div><div class="goal-actions"><button type="button" class="goal-action">修改</button><button type="button" class="goal-action">刪除</button></div></div><div class="goal-wrap"><div class="goal-ring">2%</div><div><div class="goal-current">+$90</div><div class="goal-target">目標 +$6,000</div></div></div></div>
+<div class="goal-item"><div class="goal-item-head"><div class="goal-item-name">目標名稱比較長時，兩個按鈕也會照樣對齊</div><div class="goal-actions"><button type="button" class="goal-action">修改</button><button type="button" class="goal-action">刪除</button></div></div></div>
+</div>
+</main></html>

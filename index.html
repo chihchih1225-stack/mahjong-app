@@ -1324,10 +1324,11 @@ input{
 #game:not(.projection-mode) .seat-picker-title{margin-bottom:5px}
 .goal-list{display:grid;gap:12px}
 .goal-item{border:1px solid var(--line);border-radius:18px;padding:12px;background:#fffdf9}
-.goal-item-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
-.goal-item-name{font-weight:950;font-size:15px}
-.goal-actions{display:flex;gap:6px}
-.goal-actions button{font-size:11px;padding:6px 8px;border-radius:10px}
+/* Goal buttons are a horizontal group, not the full-width stacked .secondary buttons. */
+#home .goal-item-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+#home .goal-item-name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:950;font-size:15px}
+#home .goal-actions{display:grid;grid-template-columns:repeat(2,minmax(56px,1fr));align-items:stretch;gap:7px;flex:none}
+#home .goal-actions>.goal-action{display:grid;place-items:center;min-height:44px;width:100%;margin:0;padding:0 9px;border:1px solid #e7e3f2;border-radius:12px;background:#efedf9;color:#455378;font:inherit;font-size:13px;font-weight:800;line-height:1.15;white-space:nowrap;cursor:pointer}
 .goal-item .goal-wrap{grid-template-columns:92px 1fr;gap:12px}
 .goal-item .goal-ring{width:88px}
 .goal-item .goal-ring::after{width:62px}
@@ -9490,7 +9491,7 @@ function renderMyGoal(currentNet){
     const progress=Math.max(0,Math.min(100,currentNet/goal*100))
     const achieved=currentNet>=goal
     return `<div class="goal-item">
-      <div class="goal-item-head"><div class="goal-item-name">${escapeHtml(g.name)}</div><div class="goal-actions"><button class="secondary" onclick="editMyGoal('${g.id}')">修改</button><button class="secondary" onclick="deleteMyGoal('${g.id}')">刪除</button></div></div>
+      <div class="goal-item-head"><div class="goal-item-name">${escapeHtml(g.name)}</div><div class="goal-actions"><button type="button" class="goal-action" onclick="editMyGoal('${g.id}')">修改</button><button type="button" class="goal-action" onclick="deleteMyGoal('${g.id}')">刪除</button></div></div>
       <div class="goal-wrap">
         <div class="goal-ring" style="--goal-progress:${progress}%"><div class="goal-ring-center"><div class="goal-percent">${Math.round(progress)}%</div></div></div>
         <div><div class="goal-current">${money(currentNet)}</div><div class="goal-target">目標 +$${goal.toLocaleString()}</div>${achieved?'<div class="season-chip" style="display:inline-block;margin-top:7px">🎉 目標達成</div>':''}</div>
@@ -13743,22 +13744,6 @@ openRoomMemberStats=async function(){
 
 
 
-<style>
-/* ===== V120：我的目標手機版操作列 ===== */
-#homeScreen .goal-item-head{align-items:flex-start;gap:10px}
-#homeScreen .goal-actions{display:flex;gap:6px;flex:0 0 auto;margin-left:auto}
-#homeScreen .goal-actions button{
-  width:auto!important;min-width:0!important;height:auto!important;min-height:34px!important;
-  padding:7px 10px!important;border-radius:12px!important;font-size:12px!important;line-height:1!important;
-}
-@media(max-width:520px){
-  #homeScreen .goal-item{border-radius:18px!important;padding:12px!important}
-  #homeScreen .goal-item-head{display:flex!important;flex-direction:row!important;align-items:center!important}
-  #homeScreen .goal-item-name{min-width:0;flex:1;overflow-wrap:anywhere}
-  #homeScreen .goal-actions{display:flex!important;flex-direction:row!important;width:auto!important;gap:5px!important}
-  #homeScreen .goal-actions button{flex:0 0 auto!important;padding:7px 9px!important;font-size:11px!important;border-radius:11px!important}
-}
-</style>
 <script>
 /* ===== V122：user_goals 正式 schema（user/name/amount/current/sort_order）+ 首頁勝率 ===== */
 const V120_GOALS_COLLECTION='user_goals'
@@ -14376,30 +14361,6 @@ function v181RefreshLatestPoint(){
 
 
 <style>
-/* V166 — 我的目標操作按鈕：只調整外觀，不修改編輯／刪除邏輯 */
-html body #homeScreen .goal-item .goal-item-head {
-  display:flex!important; flex-direction:row!important; align-items:center!important;
-  justify-content:space-between!important; gap:10px!important; min-height:38px;
-}
-html body #homeScreen .goal-item .goal-item-name {
-  flex:1 1 auto!important; min-width:0!important; overflow-wrap:anywhere;
-}
-html body #homeScreen .goal-item .goal-actions {
-  display:inline-flex!important; flex-direction:row!important; flex-wrap:nowrap!important;
-  align-items:center!important; gap:7px!important; width:auto!important;
-  flex:0 0 auto!important; margin-left:auto!important;
-}
-html body #homeScreen .goal-item .goal-actions > button {
-  display:inline-flex!important; align-items:center!important; justify-content:center!important;
-  flex:0 0 auto!important; box-sizing:border-box!important;
-  width:auto!important; min-width:54px!important; max-width:none!important;
-  height:36px!important; min-height:36px!important; max-height:36px!important;
-  margin:0!important; padding:0 12px!important;
-  border-radius:12px!important; font-size:13px!important; font-weight:800!important;
-  line-height:1!important; white-space:nowrap!important;
-  background:#efedf9!important; color:#55516e!important; border:1px solid #e7e3f2!important;
-}
-
 /* 投影覆寫放最後，避免舊版 20 段樣式以相同權重蓋回。 */
 html body #game.projection-mode .game-chart-card{display:none!important}
 html body #game.projection-mode:not(.live-viewer-mode) .projection-calc-preview{font-size:clamp(16px,1.7vw,25px)!important;line-height:1.55!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;min-height:74px!important;padding:12px!important;overflow-wrap:anywhere!important}
