@@ -41,6 +41,13 @@ async function check(browser,options){
       ]};
       const stale={...single,seatMap:{...single.seatMap,_series_cashflow_snapshot:{乙:{甲:1}}}};
       const gap={...proof,seriesIndex:3};
+      const b3={...b,nets:{甲:-30,戊:80,丙:-30,丁:-20},hands:[
+        {result:'自摸',winner:'戊',changes:{甲:-30,戊:80,丙:-30,丁:-20},round:'東1'}
+      ]};
+      const c3={...b3,id:'leg3',seriesIndex:3,startedAt:'2026-11-28T13:00:00Z',endedAt:'2026-11-28T14:00:00Z',
+        players:[],nets:{甲:-30,戊:0,丙:60,丁:-30},hands:[
+          {result:'自摸',winner:'丙',changes:{甲:-30,丙:60,丁:-30},round:'東1'}
+        ]};
       appData.sessions=[a,b,empty,single];
       const before=JSON.stringify(appData.sessions);
       P=['外部1','外部2','外部3','外部4'];balances={外部1:9999};liveViewerMode=true;
@@ -70,7 +77,29 @@ async function check(browser,options){
       v132OpenSeries(['leg2','leg1']);
       const series=read('#v132SeriesModal .history-cashflow');
       const seriesCards=statsCards('v132SeriesModal');
-      return {one,old,first,second,series,unchanged:JSON.stringify(appData.sessions)===before,
+      const unchanged=JSON.stringify(appData.sessions)===before;
+      const inspect=ids=>{
+        v132OpenSeries(ids);
+        const root=document.getElementById('v132SeriesModal');
+        return {
+          cards:Object.fromEntries([...root.querySelectorAll('.career-grid .career-stat')].map(el=>[el.querySelector('.k').textContent,el.textContent])),
+          markers:[...root.querySelectorAll('.trend-chart circle title')].map(el=>el.textContent),
+          text:root.textContent,
+          displayedLegs:[...root.querySelectorAll('[data-v188-leg]')].map(el=>el.dataset.v188Leg)
+        };
+      };
+      appData.sessions=[c3,b3,a];
+      const rotated=inspect(['leg2','leg3','leg1','leg3']);
+      const rotatedLedger=rows(historyCashflowData([c3,b3,a]));
+      const withoutHands={...c3,hands:[],players:['己','甲','丙','丁'],seatMap:seatMap(['己','甲','丙','丁']),nets:{己:10,甲:-10,丙:0,丁:0}};
+      appData.sessions=[a,b3,withoutHands];
+      const partial=inspect(['leg2','leg1','leg3']);
+      const fallbackByNet={...c3,seatMap:{}};
+      appData.sessions=[a,b3,fallbackByNet];
+      const netRoster=inspect(['leg1','leg2','leg3']);
+      appData.sessions=[a,b,empty,single];
+      v132OpenSeries(['leg2','leg1']);
+      return {one,old,first,second,series,unchanged,rotated,rotatedLedger,partial,netRoster,
         singleCards,seriesCards,singleHands,migiTotal:aggregateSessions([single]).find(row=>row.name==='甲')?.migi,
         noLiveStateChange:balances.外部1===9999&&liveViewerMode&&P[0]==='外部1',
         normal:rows(historyCashflowData([a,b])),official,
@@ -83,6 +112,22 @@ async function check(browser,options){
     assert.ok(one.beforeStats&&series.beforeStats);
     assert.equal(results.singleCards.length,4);
     assert.equal(results.seriesCards.length,5);
+    const {rotated,rotatedLedger,partial,netRoster}=results;
+    assert.deepEqual(rotated.displayedLegs,['leg1','leg2','leg3']);
+    assert.match(rotated.cards.乙,/出場 1 將[\s\S]*被自摸 1次[\s\S]*被誰自摸：甲 1次/);
+    assert.match(rotated.cards.戊,/\+\$80[\s\S]*出場 2 將[\s\S]*自摸 1次[\s\S]*被自摸 1次[\s\S]*被誰自摸：丙 1次/);
+    assert.match(rotated.cards.甲,/\+\$90[\s\S]*出場 3 將[\s\S]*被自摸 2次[\s\S]*最高水位 \+\$150/);
+    assert.doesNotMatch(rotated.cards.乙,/戊/);
+    assert.doesNotMatch(rotated.text,/逐把加總與最終結算不一致/);
+    assert.deepEqual(rotated.markers.filter(t=>t.includes('・乙 ')).map(t=>t.split('・')[0]),['開始','第 1 把 東1','第 2 把 東2','第 3 把 東3']);
+    assert.deepEqual(rotated.markers.filter(t=>t.includes('・戊 ')).map(t=>t.split('・')[0]),['第 4 把 東1','第 5 把 東1']);
+    assert.equal(rotatedLedger.乙.against.戊,null);
+    assert.equal(rotatedLedger.戊.against.乙,null);
+    assert.equal(rotatedLedger.戊.total,80);
+    for(const row of Object.values(rotatedLedger))assert.equal(row.unexplained,0);
+    assert.match(partial.cards.己,/\+\$10[\s\S]*出場 1 將[\s\S]*未保存逐把紀錄/);
+    assert.match(partial.text,/有 1 將只保留正式結算/);
+    assert.match(netRoster.cards.戊,/出場 2 將[\s\S]*被自摸 1次/);
     for(const card of [...results.singleCards,...results.seriesCards]){
       assert.doesNotMatch(card,/MIGI/i);
       assert.match(card,/放槍.+次/);
@@ -119,7 +164,7 @@ async function check(browser,options){
     assert.ok(layout.fits);
     if(options.isMobile||options.viewport?.width<500)assert.ok(layout.scrolls&&layout.sticky,JSON.stringify(layout));
     assert.deepEqual(errors,[]);
-    console.log('PASS history ATM: single, series, player rotation, settlement-only, signed totals and modal layout');
+    console.log('PASS history: single and series stats, rotation, partial records, trend, ATM and modal layout');
   }finally{await page.close()}
 }
 
