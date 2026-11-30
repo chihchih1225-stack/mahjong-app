@@ -1,6 +1,6 @@
-/* 誰與爭鋒 V199 Service Worker */
-const CACHE_NAME='mahjong-pwa-V199';
-const APP_SHELL=['/','/manifest.webmanifest'];
+/* 誰與爭鋒 V200 Service Worker */
+const CACHE_NAME='mahjong-pwa-V200';
+const APP_SHELL=['/','/manifest.webmanifest','/icons/night-bunny-180.png','/icons/night-bunny-32.png'];
 
 
 self.addEventListener('install',event=>{
