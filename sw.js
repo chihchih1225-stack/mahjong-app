@@ -1,5 +1,5 @@
-/* 誰與爭鋒 V201 Service Worker */
-const CACHE_NAME='mahjong-pwa-V201';
+/* 誰與爭鋒 V202 Service Worker */
+const CACHE_NAME='mahjong-pwa-V202';
 const APP_SHELL=['/','/manifest.webmanifest','/icons/crown-bunny-180.png','/icons/crown-bunny-32.png'];
 
 
@@ -32,6 +32,23 @@ self.addEventListener('fetch',event=>{
 
 
   // HTML / navigation：永遠先拿 Vercel 最新版，離線時才用快取。
+  if(req.mode==='navigate' && url.pathname.startsWith('/avatar/')){
+    // The editor must never overwrite the offline main application shell.
+    event.respondWith((async()=>{
+      const key=url.origin+url.pathname;
+      try{
+        const fresh=await fetch(req,{cache:'no-store'});
+        if(fresh.ok){
+          const cache=await caches.open(CACHE_NAME);
+          await cache.put(key,fresh.clone()).catch(()=>{});
+        }
+        return fresh;
+      }catch{
+        return await caches.match(key)||Response.error();
+      }
+    })());
+    return;
+  }
   if(req.mode==='navigate'){
     event.respondWith((async()=>{
       try{

@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e5efe8"><title>我的牌桌頭像｜誰與爭鋒</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6fa;color:#322d42;font:16px/1.45 "DM Sans",system-ui,sans-serif}main{width:min(100%,560px);margin:auto;padding:20px 16px 36px}header{display:flex;align-items:center;gap:10px;font-weight:750;font-size:14px}.tile{background:#fff;color:#23715d;padding:2px 7px;border:1px solid #c2cec8;border-bottom:4px solid #78ae98;border-radius:6px;font-size:20px}h1{font-size:30px;margin:16px 0 12px;letter-spacing:.05em}.studio{background:radial-gradient(ellipse at 50% 45%,#f3fcf1 0%,#dceee3 65%,#cfe4dc);border:1px solid #c7ddcf;border-radius:24px;padding:8px 16px 14px;text-align:center}.portrait{width:min(48vw,190px);vertical-align:middle}.seat{margin:0 auto;display:flex;width:max-content;align-items:center;gap:9px;border-radius:14px;background:white;padding:4px 14px 4px 7px;box-shadow:0 3px 0 #b5ccc1}.seat canvas{width:40px;background:#e5efe8;border-radius:50%}.seat span{font-size:14px;color:#52675b}.options{background:#fff;margin:16px 0;border:1px solid #e4dfeb;border-radius:20px;padding:4px 16px}fieldset{margin:0;border:0;padding:10px 0 13px;min-width:0}fieldset+fieldset{border-top:1px solid #eeeaf2}legend{float:left;width:100%;font-weight:750;margin-bottom:7px}.choices{display:flex;gap:7px;clear:both}button{font:inherit;cursor:pointer;color:inherit}.choices button{background:#faf9fc;border:1px solid #e1dce6;border-radius:11px;flex:1;min-height:44px;font-size:15px}.choices button[aria-pressed=true]{background:#eae3fa;color:#4f396f;border:2px solid #80619f;font-weight:750}.swatch{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:4px;border:1px solid #8a655e;vertical-align:-1px}#save{width:100%;border:0;border-radius:14px;background:#514266;color:white;padding:13px;font-weight:750}button:focus-visible{outline:3px solid #25866d;outline-offset:2px}#msg{font-size:14px;text-align:center;min-height:20px;color:#52675b}
+.studio{background:#f5ecd9;border-color:#ddcbae;padding:15px}.portrait{border-radius:20px;border:3px solid #fff7da;box-shadow:0 3px 0 #c6ae88;margin-bottom:11px}.choices button[aria-pressed=true]{background:#e2eee4;color:#214f40;border-color:#47725b}#save{background:#295c48}
+.studio{background:#f5ead2}.options{padding:12px}.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}.tabs button{border:0;border-radius:8px;background:#f3f0ed;padding:9px 12px;min-height:44px}.tabs button[aria-pressed=true]{background:#295c48;color:white}.picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.picks button{background:#fff9ef;border:1px solid #ddd4c4;border-radius:12px;padding:5px;min-height:44px;font-weight:650}.picks button[aria-pressed=true]{border:2px solid #295c48;background:#e9f1e4}.picks canvas{width:min(100%,66px);display:block;margin:0 auto 3px;border-radius:9px}button[disabled]{opacity:.55}
+.studio{background:#eee9f8;border-color:#ded5ef}.portrait{border-color:#fffbff;box-shadow:0 3px 0 #d2c9de}.picks button{background:#f8f5fb;border-color:#e0d9e8}.picks button[aria-pressed=true]{background:#e1f1ec;border-color:#5a8d82}.tabs button{background:#f4f0f8}.tabs button[aria-pressed=true],#save{background:#655779;color:white}
+.tabs button[hidden],#save[hidden]{display:none}
+</style><main><header><span class="tile">發</span>誰與爭鋒</header><h1>我的牌桌頭像</h1><section class="studio" aria-label="造型預覽"><canvas class="portrait" width="360" height="360" aria-label="大頭像"></canvas><div class="seat"><canvas width="120" height="120" aria-hidden="true"></canvas><b>我</b><span>牌桌預覽</span></div></section><div class="options"></div><button type="button" id="save" hidden>使用這個頭像</button><p id="msg" role="status"></p></main>
+<script src="./look.js"></script>
+<script>
+const categories=[[0,'角色'],[1,'髮型'],[2,'表情'],[4,'背景'],[5,'膚色'],[6,'髮色']]
+const haircuts=[['側分短髮','齊瀏海','丸子頭','波浪長髮','長直髮','雙麻花辮','高馬尾','法式鮑伯','半綁長髮'],['俐落平頭','中分短髮','自然捲','油頭','鳳梨沖天頭','香菇頭','層次狼尾','後梳油頭','極短寸頭']]
+const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚','小熊貓','熊貓','企鵝','乳牛'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉','超開心','嚎啕大哭','超生氣'],null,['薰衣草','薄荷綠','奶油白','蜜桃粉','晴空藍','杏仁奶茶','玉石青','晚霞橘','午夜藍','彩紙派對','莓果格紋','海鹽泡泡','星光夜空','麻將樂園'],['白皙','小麥','古銅','暖象牙','蜜桃','蜂蜜','焦糖','深棕','深可可'],['自然棕','柔黑','栗紅','奶茶金','霧紫','灰棕','銀灰','莓果粉','霧藍']]
+const backdrops=[
+ ['#f1e6ff','#cfb6ec'],['#ecfff6','#a9d9c5'],['#fffdf4','#eedcb0'],
+ ['#fff1f3','#ecb6c6'],['#effaff','#a9cdec'],['#fbf1e9','#d7b39c'],
+ ['#e2f5ee','#71a8a5'],['#fff1d9','#ecac95'],['#727997','#333951'],
+ ['#fff3a7','#ffb3ae'],['#ffedf5','#e8a1bb'],['#e3fcff','#87cfcf'],
+ ['#a1a4ff','#414178'],['#eefbcf','#a0d5b6']
+]
+const {valid:validLook,fresh}=mahjongAvatarLook
+let look=fresh(),active=0
+const params=new URLSearchParams(location.search)
+const sheets=[],cryArt=new Map(),cryTiles=new Map(),faces=new Map()
+const statusLine=document.querySelector('#msg')
+const embedded=window.parent!==window&&params.get('account')==='1'
+if(embedded){
+ const parts=(params.get('look')||'').split('-').map(Number)
+ if(validLook(parts))look=parts
+}
+function cryKey(role,hair){
+ if(role===0&&hair===4)return 'girl'
+ if(role===1&&hair===0)return 'boy'
+ if(role===3)return 'pony'
+ return ''
+}
+function loadImage(src){
+ return new Promise((resolve,reject)=>{
+   const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=src
+ })
+}
+const save=document.querySelector('#save')
+save.disabled=true
+save.hidden=!embedded
+if(!embedded)statusLine.textContent='這裡可以試造型。登入後，從個人戰績儲存頭像。'
+const clamp=v=>Math.max(0,Math.min(1,v))
+function cacheTile(id,tile){
+ if(faces.size>=64)faces.delete(faces.keys().next().value)
+ faces.set(id,tile)
+}
+function portraitTile(role,hair,expression,skin,hairColor){
+ const baseExpression=role>=9&&expression===5?3:expression<6?expression:[1,5,4][expression-6]
+ const id=[role,hair,baseExpression,skin,hairColor].join('-')
+ if(faces.has(id))return faces.get(id)
+ const tile=document.createElement('canvas');tile.width=tile.height=256
+ const animal=role>=2
+ const addedHair=role===0&&hair>=7?hair-7:role===1&&hair>=6?hair-4:-1
+ const extraRow=role===0&&hair>=4?hair-4:role===1&&hair>=4?hair-1:-1
+ const atlas=role===12?7:role>=9?6:addedHair>=0?5:extraRow>=0?4:role<2?role:role<5?2:3
+ const sheet=sheets[atlas]
+ const row=atlas===7?Math.floor(baseExpression/3):atlas===6?role-9:addedHair>=0?addedHair:extraRow>=0?extraRow:animal?(role<5?role-2:role-5):hair
+ const col=atlas===7?baseExpression%3:baseExpression
+ const c=tile.getContext('2d'),w=sheet.width/(atlas===7?3:6),h=sheet.height/[4,4,3,4,5,5,3,2][atlas]
+ // Inset source rectangles to prevent neighboring hair or garments bleeding through at tile edges.
+ c.drawImage(sheet,col*w+1,row*h+1,w-2,h-2,0,0,256,256)
+ const pixels=c.getImageData(0,0,256,256),d=pixels.data
+ // Sample the source studio backdrop above the shoulders on each side.
+ const samples=[]
+ for(const x of [5,250])for(const y of [30,65,100,140]){
+   const i=(y*256+x)*4
+   samples.push([d[i],d[i+1],d[i+2]])
+ }
+ const studio=[0,1,2].map(ch=>samples.map(p=>p[ch]).sort((a,b)=>a-b)[4])
+ const shade=[[0,0,0],[.10,.14,.17],[.21,.30,.36],[-.035,-.023,-.006],[-.04,.013,.02],[.10,.19,.25],[.29,.40,.46],[.42,.52,.57],[.55,.63,.68]][skin]
+ const tint=[[0,0,0],[-27,-24,-20],[39,-4,1],[76,53,29],[26,12,55],[45,40,40],[91,92,98],[65,22,48],[16,36,69]][hairColor]
+
+ for(let i=0;i<d.length;i+=4){
+   const r=d[i],g=d[i+1],b=d[i+2],y=Math.floor(i/1024)
+   // The original studio shirt is teal; remove it before layering the fixed hoodie.
+   const garment=animal?0:clamp(Math.min((g-r-2)/14,(b-r-3)/14))*clamp((y-136)/22)
+   const baseClothing=garment>.02
+   if(!animal&&!baseClothing){
+     // A broad continuous warm-color ramp keeps cheeks, highlights and neck the same tone.
+     const tone=clamp((r-b+5)/26)*clamp((r-g+6)/18)
+     for(let ch=0;ch<3;ch++)d[i+ch]*=1-shade[ch]*tone
+     if(hairColor){
+       const x=(i/4)%256,lum=.3*r+.59*g+.11*b
+       const faceDistance=Math.hypot((x-128)/69,(y-136)/68)
+       const outsideFace=clamp((faceDistance-.65)/.42)
+       const ink=outsideFace*clamp((186-lum)/50)*clamp((r-b+9)/23)
+       for(let j=0;j<3;j++)d[i+j]+=ink*tint[j]
+     }
+   }
+   // Remove lilac from the backdrop and the blended pixels along hair and fur.
+   const backdrop=clamp(Math.min((b-r-3)/10,(b-g-7)/17,(b-160)/63,(r-128)/57))
+   if(backdrop>0){
+     const alpha=1-backdrop
+     if(alpha>.04){
+       for(let ch=0;ch<3;ch++)d[i+ch]=(d[i+ch]-backdrop*studio[ch])/alpha
+       d[i+3]=Math.min(d[i+3],Math.round(255*alpha))
+     }else d[i+3]=0
+   }
+   if(garment>0)d[i+3]*=1-garment
+ }
+ // Feather one pixel inward to clear the remaining lavender on the silhouette.
+ const opacity=Uint8Array.from({length:256*256},(_,i)=>d[i*4+3])
+ for(let y=1;y<255;y++)for(let x=1;x<255;x++){
+   const i=y*256+x,a=opacity[i]
+   const edge=Math.min(opacity[i-1],opacity[i+1],opacity[i-256],opacity[i+256])
+   d[i*4+3]=Math.round(.25*a+.75*edge)
+ }
+ c.putImageData(pixels,0,0)
+ const portrait=animal?tile:frameBust(tile)
+ cacheTile(id,portrait);return portrait
+}
+
+// The head uses a fixed scale across haircuts, with a smooth compression below the jaw.
+function bustY(y){return 9+.77*y-.16*Math.max(0,y-177)}
+const bustRows=Array.from({length:256},(_,row)=>{
+ const dst=row+.5
+ if(dst<bustY(0)||dst>bustY(256))return null
+ let low=0,high=256
+ for(let i=0;i<12;i++){
+   const mid=(low+high)/2
+   if(bustY(mid)<dst)low=mid
+   else high=mid
+ }
+ const y=(low+high)/2,width=256*.77
+ return [(256-width)/2,width,Math.min(255,Math.max(0,y-.5))]
+})
+function frameBust(source){
+ const framed=document.createElement('canvas');framed.width=framed.height=256
+ const c=framed.getContext('2d'),output=c.createImageData(256,256),out=output.data
+ const rgba=source.getContext('2d').getImageData(0,0,256,256).data
+ for(let row=0;row<256;row++){
+   if(!bustRows[row])continue
+   const [left,width,y]=bustRows[row]
+   const y0=Math.floor(y),y1=Math.min(255,y0+1),v=y-y0
+   for(let x=Math.ceil(left);x<Math.floor(left+width);x++){
+     const sx=Math.max(0,Math.min(255,(x+.5-left)*256/width-.5))
+     const x0=Math.floor(sx),x1=Math.min(255,x0+1),u=sx-x0
+     const a=(y0*256+x0)*4,b=(y0*256+x1)*4,d=(y1*256+x0)*4,e=(y1*256+x1)*4
+     const wa=(1-u)*(1-v)*rgba[a+3],wb=u*(1-v)*rgba[b+3]
+     const wd=(1-u)*v*rgba[d+3],we=u*v*rgba[e+3]
+     const alpha=wa+wb+wd+we,pos=(row*256+x)*4
+     if(alpha<1)continue
+     for(let ch=0;ch<3;ch++)out[pos+ch]=(wa*rgba[a+ch]+wb*rgba[b+ch]+wd*rgba[d+ch]+we*rgba[e+ch])/alpha
+     out[pos+3]=alpha
+   }
+ }
+ c.putImageData(output,0,0)
+ return framed
+}
+
+// Adjust the crop for the different ear, comb and muzzle heights.
+const animalCrops=[
+ {size:124,y:-4},{size:125,y:-3},{size:135,y:-7},
+ {size:127,y:-4},{size:124,y:-2},{size:121,y:-2},{size:132,y:-6},
+ {size:112,y:2},{size:113,y:2},{size:111,y:2},{size:112,y:2}
+]
+
+function star(ctx,x,y,r){
+ ctx.beginPath()
+ for(let i=0;i<8;i++){
+   const angle=i*Math.PI/4,span=i%2?r*.34:r
+   ctx.lineTo(x+Math.cos(angle)*span,y+Math.sin(angle)*span)
+ }
+ ctx.closePath();ctx.fill()
+}
+function paintBackdrop(c,background){
+ const [light,shadow]=backdrops[background]
+ const gradient=c.createRadialGradient(44,33,5,50,46,76)
+ gradient.addColorStop(0,light);gradient.addColorStop(1,shadow)
+ c.fillStyle=gradient;c.fillRect(0,0,100,100)
+ if(background<9)return
+ c.save()
+ if(background===10){
+   c.fillStyle='#fff8'
+   for(let n=0;n<100;n+=16){c.fillRect(n,0,8,100);c.fillRect(0,n,100,8)}
+ }else{
+   for(let i=0;i<24;i++){
+     const x=(i*29+7)%100,y=(i*43+9)%100,size=2+i%4
+     c.save();c.translate(x,y);c.rotate((i%7-3)*.23)
+     if(background===9){
+       c.fillStyle=['#e694b8','#fff9e9','#a7d7c7','#9188d0'][i%4]
+       c.fillRect(-1,-size/2,2,size)
+     }
+     if(background===11){
+       c.fillStyle='#ffffff30';c.strokeStyle='#ffffffa8';c.lineWidth=.55
+       c.beginPath();c.arc(0,0,size,0,2*Math.PI);c.fill();c.stroke()
+     }
+     if(background===12){
+       c.fillStyle=i%4===0?'#ffdd92':'#fff9'
+       star(c,0,0,size*.6)
+     }
+     if(background===13){
+       c.fillStyle='#fff9e4c9';c.beginPath();c.roundRect(-2.4,-3.2,4.8,6.4,1);c.fill()
+       c.fillStyle=i%2?'#a7566b':'#568680'
+       c.beginPath();c.arc(0,0,1.1,0,2*Math.PI);c.fill()
+     }
+     c.restore()
+   }
+ }
+ c.restore()
+}
+function paintHoodie(c,tile,role){
+ const hood=sheets[8],x=-5,w=110,y=role===0?54:56,h=59
+ c.drawImage(hood,x,y,w,h)
+ // Keep hair in front of the fitted neckline.
+ c.drawImage(tile,0,0,100,100)
+}
+function naturalCryTile(key,skin,hairColor){
+ const cacheKey=[key,skin,hairColor].join('-')
+ if(cryTiles.has(cacheKey))return cryTiles.get(cacheKey)
+ const tile=document.createElement('canvas');tile.width=tile.height=360
+ const c=tile.getContext('2d'),art=cryArt.get(key);c.drawImage(art,0,0,360,360)
+ const pixels=c.getImageData(0,0,360,360),d=pixels.data
+ const shade=[0,.12,.26,-.035,-.02,.18,.35,.48,.57][skin]
+ const tint=[[0,0,0],[-27,-24,-20],[39,-4,1],[76,53,29],[26,12,55],[45,40,40],[91,92,98],[65,22,48],[16,36,69]][hairColor]
+ const samples=[0,1,2].map(ch=>{
+   const values=[12,347].flatMap(x=>[9,40,76,118,170].map(y=>d[(y*360+x)*4+ch])).sort((a,b)=>a-b)
+   return values[5]
+ })
+ for(let i=0;i<d.length;i+=4){
+   const r=d[i],g=d[i+1],b=d[i+2],x=(i/4)%360,y=Math.floor(i/1440)
+   const bg=clamp(Math.min((b-r-8)/18,(b-g-15)/22,(b-165)/48,(r-125)/64))
+   if(bg>.96){d[i+3]=0;continue}
+   if(bg>0){
+     for(let ch=0;ch<3;ch++)d[i+ch]=(d[i+ch]-samples[ch]*bg)/(1-bg)
+     d[i+3]=255*(1-bg)
+   }
+   if(key==='pony'||bg>.25||y>275)continue
+   const warmth=clamp((r-b+5)/26)*clamp((r-g+5)/17)
+   const inner=clamp((1-Math.hypot((x-180)/98,(y-171)/120))*3.7)
+   const skinMix=inner*warmth*clamp((r+g-125)/100)
+   const hairMix=warmth*clamp((.94-inner)*2)*clamp((193-(.3*r+.59*g+.11*b))/62)*clamp((238-y)/42)
+   for(let ch=0;ch<3;ch++)d[i+ch]=d[i+ch]*(1-shade*skinMix)+tint[ch]*hairMix
+ }
+ c.putImageData(pixels,0,0)
+ if(cryTiles.size>=16)cryTiles.delete(cryTiles.keys().next().value)
+ cryTiles.set(cacheKey,tile);return tile
+}
+function paintExtremeExpression(c,expression,role,hair){
+ c.save()
+ if(expression===6){
+   c.fillStyle='#fff2ad';c.shadowColor='#ab5d42a0';c.shadowBlur=2
+   for(const [x,y,size] of [[12,37,3.5],[88,24,3],[91,45,4]])star(c,x,y,size)
+ }else if(expression===8){
+   c.strokeStyle='#c6405b';c.lineWidth=1.4;c.lineCap='round';c.beginPath()
+   for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+     c.moveTo(88+dx,20+dy*4);c.quadraticCurveTo(88+dx,20+dy,88+dx*4,20+dy)
+   }
+   c.stroke()
+ }
+ c.restore()
+}
+function paint(canvas,state){
+ const [role,hair,expression,,background,skin,hairColor]=state
+ const c=canvas.getContext('2d')
+ c.setTransform(canvas.width/100,0,0,canvas.height/100,0,0)
+ const artKey=expression===7?cryKey(role,hair):''
+ if(artKey&&cryArt.has(artKey)){
+   // Keep the exact approved drawing for the original look.
+   if(!background&&(role>=2||(!skin&&!hairColor)))c.drawImage(cryArt.get(artKey),0,0,100,100)
+   else{
+     paintBackdrop(c,background)
+     c.drawImage(naturalCryTile(artKey,role<2?skin:0,role<2?hairColor:0),0,0,100,100)
+   }
+   return
+ }
+ paintBackdrop(c,background)
+ const tile=portraitTile(role,role<2?hair:0,expression,role<2?skin:0,role<2?hairColor:0)
+ if(role>=2){
+   const {size,y}=animalCrops[role-2],x=(100-size)/2
+   c.drawImage(tile,x,y,size,size)
+ }else{
+   paintHoodie(c,tile,role)
+ }
+ if(expression>=6)paintExtremeExpression(c,expression,role,hair)
+}
+const tabs=document.createElement('div'),picks=document.createElement('div');tabs.className='tabs';picks.className='picks'
+document.querySelector('.options').append(tabs,picks)
+function render(){
+ document.querySelectorAll('.studio canvas').forEach(el=>paint(el,look))
+ tabs.querySelectorAll('button').forEach(el=>{const i=Number(el.dataset.slot);el.hidden=look[0]>=2&&[1,5,6].includes(i);el.setAttribute('aria-pressed',String(i===active))})
+ picks.replaceChildren()
+ const options=active===1?haircuts[look[0]]:active===2&&!cryKey(look[0],look[1])?
+   labels[2].map((text,i)=>i===7?'委屈臉':text):labels[active]
+ options.forEach((name,i)=>{
+   const button=document.createElement('button'),thumb=document.createElement('canvas'),option=[...look]
+   option[active]=i;thumb.width=thumb.height=96;thumb.setAttribute('aria-hidden','true');
+   paint(thumb,option)
+   button.append(thumb,name);button.setAttribute('aria-pressed',String(look[active]===i))
+   button.onclick=()=>{look[active]=i;if(embedded)statusLine.textContent='';render();picks.children[i].focus({preventScroll:true})};picks.append(button)
+ })
+}
+async function init(){
+ const [images,redrawn]=await Promise.all([
+   Promise.all(['studio-girl.webp','studio-boy.webp','studio-plush-farm.webp','studio-plush-pets.webp','studio-extra.webp','studio-hair-stylized.webp','studio-expanded-pets.webp','studio-cow.webp','studio-hoodie.webp'].map(loadImage)),
+   Promise.all(['boy','girl','pony'].map(async key=>[key,await loadImage(key+'-cry.webp')]))
+ ])
+ sheets.push(...images)
+ for(const [key,art] of redrawn)cryArt.set(key,art)
+ categories.forEach(([i,name])=>{const button=document.createElement('button');button.dataset.slot=i;button.textContent=name;button.onclick=()=>{active=i;render()};tabs.append(button)})
+ render();save.disabled=false
+}
+if(embedded&&params.get('preview')==='1')save.textContent='試用這個頭像'
+save.onclick=()=>{
+ if(!embedded)return
+ save.disabled=true
+ document.querySelector('.portrait').toBlob(blob=>{
+   if(blob)parent.postMessage({type:'mahjong-avatar-save',blob,look:[...look]},location.origin)
+   else{save.disabled=false;statusLine.textContent='產生圖片失敗，請再試一次。'}
+ },'image/png')
+}
+window.addEventListener('message',e=>{
+ if(embedded&&e.source===parent&&e.origin===location.origin&&e.data?.type==='mahjong-avatar-error'){
+   save.disabled=false;statusLine.textContent=e.data.message
+ }
+})
+init().catch(()=>{statusLine.textContent='圖片載入失敗，請重新整理。'})
+</script></html>

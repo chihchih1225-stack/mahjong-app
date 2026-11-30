@@ -1,0 +1,187 @@
+// Use an isolated browser fixture. Never send logins, file writes or test records to PocketBase.
+const assert=require('node:assert/strict')
+const {readFileSync,existsSync}=require('node:fs')
+const {chromium,webkit,devices}=require('playwright')
+require('../../avatar/look.js')
+const {fromFile,toFile,valid}=globalThis.mahjongAvatarLook
+assert.deepEqual(fromFile('lookv2c070d00_q42x.png'),[12,0,7,0,13,0,0])
+assert.deepEqual(fromFile('look0472301_k6.png'),[0,4,7,0,3,0,1])
+assert.equal(toFile([12,0,7,0,13,0,0]),'lookv2c070d00.png')
+assert.equal(valid([12,0,7,1,13,0,0]),false)
+assert.equal(fromFile('lookv2f070d00_bad.png'),null)
+
+const fakeOwn={id:'test-user',name:'測試會員',email:'tester@example.test',avatar:''}
+const fixtureRoom='fixture-room',guest={id:'player-guest',room:fixtureRoom,display_name:'臨時訪客',player_type:'guest',user:''}
+const own={id:'player-own',room:fixtureRoom,display_name:fakeOwn.name,player_type:'member',user:fakeOwn.id}
+const peer={id:'player-peer',room:fixtureRoom,display_name:'另位會員',player_type:'member',user:'test-peer'}
+const unselected={id:'player-unselected',room:fixtureRoom,display_name:'尚未選擇',player_type:'member',user:'test-none'}
+const peerAvatar='lookv23070000_sample.png'
+const rows=[{id:'member-own',user:fakeOwn.id,nickname:fakeOwn.name,role:'owner'},
+ {id:'member-peer',user:peer.user,nickname:peer.display_name,role:'member',expand:{user:{id:peer.user,avatar:peerAvatar}}},
+ {id:'member-none',user:unselected.user,nickname:unselected.display_name,role:'member'}]
+const plist=[own,peer,guest,unselected]
+
+async function run(browser,preview){
+ const origin=preview?'http://v202-avatars.vercel.app':'http://mahjong-avatar.test'
+ const context=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'})
+ try{
+  const pg=await context.newPage(),errors=[],writes=[],blockedUnexpected=[]
+  let stored='', rejectNext=!preview
+  pg.on('pageerror',e=>errors.push(e.message))
+  await context.route('**/*',async route=>{
+   const request=route.request(), u=new URL(request.url()),pathname=u.pathname,method=request.method()
+   if(u.origin===origin){
+    const file=pathname==='/'?'index.html':pathname.slice(1)
+    if(!/^(index\.html|avatar\/[\w.-]+)$/.test(file))return route.abort()
+    const suffix=file.split('.').pop()
+    return route.fulfill({status:200,contentType:{html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',webp:'image/webp'}[suffix],body:readFileSync(file)})
+   }
+   if(u.origin!=='https://api.mahjongbattle.app')return route.abort()
+   const cors={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization, content-type','access-control-allow-methods':'GET, POST, PATCH, OPTIONS'}
+   const json=(body,status=200)=>route.fulfill({status,headers:cors,json:body})
+   if(method==='OPTIONS')return json({})
+   if(pathname.endsWith('/auth-with-password')||pathname.endsWith('/auth-refresh'))
+     return json({token:'fixture-token',record:{...fakeOwn,avatar:stored}})
+   if(pathname==='/api/collections/users/records/'+fakeOwn.id&&method==='PATCH'){
+    const body=request.postDataBuffer()
+    writes.push({body,headers:request.headers()})
+    if(rejectNext){rejectNext=false;return json({message:'模擬連線中斷'},503)}
+    stored=/filename="(lookv2[a-z0-9]{7})\.png"/.exec(body.toString('latin1'))?.[1]+'_sample.png'
+    return json({...fakeOwn,avatar:stored})
+   }
+   if(pathname.startsWith('/api/files/users/'))return route.fulfill({status:200,headers:cors,contentType:'image/webp',body:readFileSync('avatar/boy-cry.webp')})
+   if(method!=='GET'){blockedUnexpected.push([method,pathname]);return json({},403)}
+   const coll=/^\/api\/collections\/([^/]+)\/records/.exec(pathname)?.[1]
+   const items=coll==='rooms'?[{id:fixtureRoom,name:'測試房（不連正式資料）',owner:fakeOwn.id}]:
+     coll==='room_members'?rows:coll==='room_players'?plist:[]
+   return json({items,page:1,totalPages:1})
+  })
+  await pg.goto(origin)
+  assert.equal(await pg.locator('#profileAvatarButton').getAttribute('hidden'),'')
+  assert.equal(await pg.locator('.account-avatar-dialog').count(),0)
+  await pg.locator('#authEmail').fill(fakeOwn.email)
+  await pg.locator('#authPassword').fill('offline-fixture-password')
+  await pg.locator('#authSubmitBtn').tap()
+  const dlg=pg.locator('.account-avatar-dialog[open]')
+  await dlg.waitFor()
+  assert.equal(await writes.length,0,'first login should not auto assign')
+  await dlg.getByText('稍後再選').tap()
+  await dlg.waitFor({state:'detached'})
+  assert.equal(writes.length,0)
+  await pg.locator('#profileAvatarButton').tap()
+  const frame=pg.frameLocator('.account-avatar-dialog iframe')
+  const options=frame.locator('.picks button')
+  const select=label=>frame.getByRole('button',{name:label,exact:true}).tap()
+  await options.first().waitFor()
+  assert.equal(await options.count(),13)
+  await select('男生')
+  await frame.locator('[data-slot="2"]').tap()
+  assert.equal(await options.count(),9)
+  await select('嚎啕大哭')
+  const exactCry=key=>frame.locator('.portrait').evaluate(async (canvas,key)=>{
+   const art=new Image();art.src='./'+key+'-cry.webp';await art.decode()
+   const ref=document.createElement('canvas');ref.width=ref.height=360
+   const ctx=ref.getContext('2d');ctx.drawImage(art,0,0,360,360)
+   const actual=canvas.getContext('2d').getImageData(0,0,360,360).data
+   return ctx.getImageData(0,0,360,360).data.every((v,i)=>v===actual[i])
+  },key)
+  assert(await exactCry('boy'),'must preserve the approved original cry art for the default boy look')
+  assert(await frame.locator('body').evaluate(el=>el.scrollWidth<=innerWidth))
+  if(preview){
+   await frame.locator('[data-slot="0"]').tap()
+   await select('女生')
+   await frame.locator('[data-slot="1"]').tap()
+   assert.equal(await options.count(),9)
+   await select('長直髮')
+   assert(await exactCry('girl'))
+   await frame.locator('[data-slot="0"]').tap()
+   await select('小馬')
+   assert(await exactCry('pony'))
+   assert.equal(await frame.locator('[data-slot="1"]').isVisible(),false)
+   await frame.locator('[data-slot="4"]').tap()
+   assert.equal(await options.count(),14)
+   await select('麻將樂園')
+   assert.equal(await exactCry('pony'),false)
+   await select('薰衣草')
+   await frame.locator('[data-slot="0"]').tap()
+   await select('男生')
+   await frame.locator('[data-slot="1"]').tap()
+   await select('俐落平頭')
+  }
+  const save=frame.locator('#save')
+  if(preview){
+   assert.equal(await save.textContent(),'試用這個頭像')
+   await save.tap()
+   await dlg.waitFor({state:'detached'})
+   assert.equal(writes.length,0)
+   assert.match(await pg.locator('#profileAvatarButton img').getAttribute('src'),/^blob:/)
+   await pg.locator('#profileAvatarButton').tap()
+   assert.match(await pg.locator('iframe').getAttribute('src'),/look=1-0-7-0-0-0-0/)
+   await pg.locator('.account-avatar-dialog [type=button]').first().tap()
+   return
+  }
+  await save.tap()
+  await frame.locator('#msg').filter({hasText:'模擬連線中斷'}).waitFor()
+  assert.equal(await save.isEnabled(),true)
+  await save.tap()
+  await dlg.waitFor({state:'detached'})
+  assert.equal(writes.length,2)
+  assert.equal(writes[1].headers.authorization,'Bearer fixture-token')
+  assert.match(writes[1].headers['content-type'],/^multipart\/form-data; boundary=/)
+  assert.match(writes[1].body.toString('latin1'),/name="avatar"; filename="lookv21070000\.png"/)
+  assert(writes[1].body.includes(Buffer.from([137,80,78,71,13,10,26,10])),'PWA uploads real PNG bytes')
+  await pg.locator('#profileAvatarButton img').waitFor()
+  const another=await context.newPage()
+  // Simulate another tab returning from an auth refresh on the same test backend.
+  await another.goto(origin)
+  await another.locator('#profileAvatarButton img').waitFor()
+  assert.equal(await another.locator('.account-avatar-dialog').count(),0)
+  await another.close()
+  await pg.locator('#profileAvatarButton').tap()
+  assert.match(await pg.locator('iframe').getAttribute('src'),/look=1-0-7-0-0-0-0/)
+  await pg.locator('.account-avatar-dialog [type=button]').first().tap()
+  await dlg.waitFor({state:'detached'})
+  await pg.evaluate(async id=>{currentRoomId=id;await syncCurrentRoomMembers()},fixtureRoom)
+  assert.equal(await pg.locator('#roomMembers .room-member-avatar img').count(),2)
+  assert.equal(await pg.locator('#roomMembers .room-member-row').filter({hasText:guest.display_name}).locator('img').count(),0)
+  const board=await pg.evaluate(({plist,fixtureRoom})=>{
+   P=plist.map(p=>p.display_name);seats=[...P];recorderPlayer=P[0];dealer=P[1]
+   balances=Object.fromEntries(P.map((p,i)=>[p,i===0?300:-100]));selectedStake='100/20';currentRule=stakeRules[selectedStake]
+   const source=()=>Object.fromEntries(plist.map(p=>[p.id,p]))
+   const scorer=gameSeatCardsHtml(P,true)
+   v32ViewingSessionId='fixture-session';liveViewerMode=true
+   mahjongAvatars.rememberLiveSeats({id:v32ViewingSessionId,room:fixtureRoom,players:plist.map(p=>p.id)},source(),plist)
+   return [scorer,v32ViewerStatsHtml(false),v32ViewerStatsHtml(true)]
+  },{plist,fixtureRoom})
+  for(const html of board){
+   assert.equal((html.match(/seat-avatar-image/g)||[]).length,2)
+   assert.match(html,/臨時訪客/)
+   assert.match(html,/尚未選擇/)
+   assert.match(html,/300/)
+  }
+  // A directory collision or a denied expansion cannot attach a different user's portrait.
+  const ambiguous=await pg.evaluate(({rows,plist,fixtureRoom})=>{
+   const duplicate={...plist[2],display_name:plist[1].display_name}
+   mahjongAvatars.rememberRoom(fixtureRoom,pbAuth.record.id,rows,[...plist,duplicate])
+   const wrongUser=mahjongAvatars.seat(plist[1].display_name,false)
+   mahjongAvatars.rememberRoom(fixtureRoom,pbAuth.record.id,rows.map(row=>({...row,expand:undefined})),plist)
+   return [wrongUser,mahjongAvatars.seat(plist[1].display_name,false)]
+  },{rows,plist,fixtureRoom})
+  assert.deepEqual(ambiguous,['',''])
+  assert.deepEqual(blockedUnexpected,[])
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+}
+
+async function main(){
+ const engines=[[chromium,process.env.MAHJONG_CHROMIUM_EXECUTABLE]]
+ if(existsSync(webkit.executablePath()))engines.push([webkit,undefined])
+ for(const [engine,executablePath] of engines){
+  const browser=await engine.launch(executablePath?{executablePath,args:['--no-sandbox']}:{})
+  try{
+   await run(browser,false);await run(browser,true)
+   console.log(engine.name()+': login/skip, save failure/retry, refresh, room/score/viewer avatar and guest isolation pass')
+  }finally{await browser.close()}
+ }
+}
+main().catch(error=>{console.error(error);process.exitCode=1})

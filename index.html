@@ -25,6 +25,9 @@
 <meta name="theme-color" content="#fffaf5">
 <title>誰與爭鋒</title>
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/avatar/account.css">
+<script src="/avatar/look.js"></script>
+<script src="/avatar/account.js"></script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -2639,7 +2642,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 
   <div class="card">
     <div class="toprow"><h2>個人戰績</h2><span class="season-chip">ALL TIME</span></div>
-    <div class="profile-row"><div><div class="muted">我的帳號</div><div id="profileNameDisplay" class="profile-name">尚未登入</div><div id="profileEmailDisplay" class="account-email"></div></div><div class="account-chip"><button id="editNicknameBtn" class="link filled-link" onclick="editAccountName()">修改暱稱</button><span id="lockedNicknameChip" class="season-chip hidden">🔒 固定暱稱</span><button class="link" style="color:#b94f5f;background:#fff0f2" onclick="logoutAccount()">登出</button></div></div>
+    <div class="profile-row"><div><button type="button" class="link" id="profileAvatarButton" onclick="globalThis.mahjongAvatars?.choose()" hidden>選擇頭像</button><div class="muted">我的帳號</div><div id="profileNameDisplay" class="profile-name">尚未登入</div><div id="profileEmailDisplay" class="account-email"></div></div><div class="account-chip"><button id="editNicknameBtn" class="link filled-link" onclick="editAccountName()">修改暱稱</button><span id="lockedNicknameChip" class="season-chip hidden">🔒 固定暱稱</span><button class="link" style="color:#b94f5f;background:#fff0f2" onclick="logoutAccount()">登出</button></div></div>
     <div id="myCareerStats" class="career-grid"></div>
   </div>
 
@@ -4112,7 +4115,7 @@ async function pbRequest(path,options={}){
   if(previewHost && !['GET','HEAD','OPTIONS'].includes(method) && !isAuthOnlyRequest){
     throw new Error('V185-1 預覽版僅供唯讀檢查，禁止修改正式牌局資料。')
   }
-  const headers={'Content-Type':'application/json',...(options.headers||{})}
+  const headers=typeof FormData!=='undefined'&&options.body instanceof FormData?{...(options.headers||{})}:{'Content-Type':'application/json',...(options.headers||{})}
   if(pbAuth?.token && !headers.Authorization) headers.Authorization=`Bearer ${pbAuth.token}`
   const res=await fetch(PB_BASE_URL+path,{...options,headers})
   let data={}
@@ -4287,6 +4290,7 @@ async function enterAppAfterLogin(){
   await handleInviteFromUrl()
 }
 function renderAccountHeader(){
+  globalThis.mahjongAvatars?.updateProfile()
   const name=accountDisplayName(pbAuth?.record)
   const email=pbAuth?.record?.email||''
   const n=document.getElementById('profileNameDisplay'); if(n) n.textContent=name||'尚未設定'
@@ -4343,6 +4347,7 @@ async function v77SyncMyRoomPlayerNames(newName){
 }
 async function logoutAccount(){
   if(!await uiConfirm('登出後，下次需要重新輸入帳號密碼。','要登出誰與爭鋒嗎？',{icon:'👋',okText:'登出'})) return
+  globalThis.mahjongAvatars?.forget()
   savePocketBaseAuth(null)
   document.getElementById('authForm')?.reset()
   setAuthMode('login')
@@ -7612,7 +7617,7 @@ function gameSeatCardsHtml(players,interactive){
         <div class="water ${net>=0?'high':'low'}" style="height:${height}%"></div>
         <div class="player-content">
           <div class="player-wind">${getPlayerWind(player)}家${player===recorderPlayer?'<span class="recorder-tag">記錄者</span>':''}${won?`<span class="player-pick-tag win">${result==='詐胡'?'詐胡':result==='自摸'?'自摸':'胡牌'}</span>`:''}${lost?'<span class="player-pick-tag discard">放槍</span>':''}</div>
-          <div class="player-name">${interactive&&roundLeaders.includes(player)?'<span class="leader-crown" title="目前局冠軍">👑</span> ':''}${escapeHtml(player)}${player===dealer?`<span class="dealer-seat-tag">${repeats>0?'莊・連'+repeats:'莊'}</span>`:''}</div>
+          <div class="player-name">${globalThis.mahjongAvatars?.seat(player,!interactive)||''}${interactive&&roundLeaders.includes(player)?'<span class="leader-crown" title="目前局冠軍">👑</span> ':''}${escapeHtml(player)}${player===dealer?`<span class="dealer-seat-tag">${repeats>0?'莊・連'+repeats:'莊'}</span>`:''}</div>
           <div class="current-money">${net>=0?'+':''}$${net.toLocaleString()}</div>
         </div>
       </div>`
@@ -11458,7 +11463,7 @@ function v32ViewerStatsHtml(projected=document.getElementById('game')?.classList
     const wind=winds[seatIndex]||''
     const pos=getTablePosition(p)
     const dealerTag=p===dealer?'<span class="viewer-dealer-tag">莊</span>':''
-    return `<div class="viewer-player-card pos-${pos} ${p===dealer?'dealer':''}"><div class="viewer-player-top"><span class="viewer-player-name">${escapeHtml(wind)}家・${escapeHtml(p)} ${dealerTag}</span><span class="viewer-player-money" style="color:${n>=0?'#6caa8b':'#cf7f91'}">${n>=0?'+':''}$${n.toLocaleString()}</span></div><div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div></div>`
+    return `<div class="viewer-player-card pos-${pos} ${p===dealer?'dealer':''}"><div class="viewer-player-top"><span class="viewer-player-name">${escapeHtml(wind)}家・${globalThis.mahjongAvatars?.seat(p,true)||''}${escapeHtml(p)} ${dealerTag}</span><span class="viewer-player-money" style="color:${n>=0?'#6caa8b':'#cf7f91'}">${n>=0?'+':''}$${n.toLocaleString()}</span></div><div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div></div>`
   }).join('')
 }
 function v187HandBalanceSnapshot(hand){
@@ -11895,6 +11900,7 @@ async function v32LoadLiveSession(sessionId,first=false){
   v186LiveGameNumber=Number(ss.seat_map?._series_index)||1
   liveReadCache={sessionId,seriesKey,players:roomPlayers,byId,rosterAt:rosterNeedsRefresh?Date.now():prev.rosterAt,handsSignature,signature,items}
   currentRoomId=ss.room
+  globalThis.mahjongAvatars?.rememberLiveSeats(ss,byId,roomPlayers)
   P=[...relationNames]
   seats=[...officialSeats]
   dealer=canonicalPlayerName(byId[ss.dealer]?.display_name||officialSeats[0]||relationNames[0])
@@ -12111,14 +12117,15 @@ syncCurrentRoomMembers = async function(){
   if(!currentRoomId){if(wrap)wrap.innerHTML='<div class="muted">尚未選擇房間</div>';if(count)count.textContent='0 人';return []}
   if(wrap)wrap.innerHTML='<div class="muted">正在讀取房間成員…</div>'
   try{
-    const roomId=currentRoomId
+    const roomId=currentRoomId, avatarViewerId=pbAuth?.record?.id
     const filter=encodeURIComponent(`room="${roomId}"`)
     const [memberData,playerData,onlineUserIds]=await Promise.all([
-      pbRequest(`/api/collections/room_members/records?perPage=200&sort=created&filter=${filter}`),
+      pbRequest(`/api/collections/room_members/records?expand=user&fields=id,user,nickname,role,expand.user.id,expand.user.avatar&perPage=200&sort=created&filter=${filter}`),
       pbRequest(`/api/collections/room_players/records?perPage=200&sort=joined_at&filter=${filter}`),
       v73LoadOnlineUserIds(roomId)
     ])
     const members=memberData.items||[], players=(playerData.items||[]).filter(p=>p.status!=='removed')
+    globalThis.mahjongAvatars?.rememberRoom(roomId,avatarViewerId,members,players)
     const myMembership=members.find(m=>m.user===pbAuth?.record?.id)
     const viewerIsOwner=myMembership?.role==='owner'
     const rows=[]
@@ -12138,6 +12145,8 @@ syncCurrentRoomMembers = async function(){
     if(count) count.textContent=`${rows.length} 人`
     if(wrap) wrap.innerHTML=rows.length?rows.map(r=>{
       const initial=escapeHtml(r.name.slice(0,1).toUpperCase()),uid=encodeURIComponent(r.userId||''),nn=encodeURIComponent(r.name),mid=encodeURIComponent(r.memberId||'')
+      const hasMembership=r.memberId&&members.some(member=>member.id===r.memberId&&member.user===r.userId)
+      const memberAvatar=hasMembership?globalThis.mahjongAvatars?.member(r.userId)||'':''
       const online=!!r.userId && onlineUserIds.has(r.userId)
       const presence=r.userId
         ? `<span class="v73-presence ${online?'online':'offline'}"><span class="v73-presence-dot"></span>${online?'在線':'離線'}</span>`
@@ -12145,7 +12154,7 @@ syncCurrentRoomMembers = async function(){
       const kick=(viewerIsOwner && !r.isOwner && r.memberId)
         ? `<button class="member-kick-btn danger-soft" onclick="event.stopPropagation();removeRoomMemberById(decodeURIComponent('${mid}'),decodeURIComponent('${nn}'))">移出房間</button>`
         : ''
-      return `<div class="room-member-row member-stats-open" onclick="openRoomMemberStats(decodeURIComponent('${uid}'),decodeURIComponent('${nn}'))" role="button" tabindex="0"><div class="room-member-main"><div class="room-member-avatar">${initial}</div><div style="min-width:0"><div class="room-member-name">${escapeHtml(r.name)}</div><div class="room-member-role">${presence}<span>查看戰績</span></div></div></div><div style="display:flex;align-items:center;gap:8px">${r.isOwner?'<span class="room-owner-chip">房主</span>':''}${kick}<span class="member-stats-arrow">›</span></div></div>`
+      return `<div class="room-member-row member-stats-open" onclick="openRoomMemberStats(decodeURIComponent('${uid}'),decodeURIComponent('${nn}'))" role="button" tabindex="0"><div class="room-member-main"><div class="room-member-avatar">${initial}${memberAvatar}</div><div style="min-width:0"><div class="room-member-name">${escapeHtml(r.name)}</div><div class="room-member-role">${presence}<span>查看戰績</span></div></div></div><div style="display:flex;align-items:center;gap:8px">${r.isOwner?'<span class="room-owner-chip">房主</span>':''}${kick}<span class="member-stats-arrow">›</span></div></div>`
     }).join(''):'<div class="muted">這個房間目前還沒有玩家。</div>'
     return rows
   }catch(e){
@@ -13041,7 +13050,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V201'
+  const APP_VERSION='V202'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -13818,6 +13827,7 @@ enterAppAfterLogin=async function(){
   await syncRoomsFromPocketBase()
   renderHomeDashboard()
   await handleInviteFromUrl()
+  globalThis.mahjongAvatars?.maybePrompt()
 }
 const v120OldRefreshCurrentPage=refreshCurrentPage
 refreshCurrentPage=async function(){

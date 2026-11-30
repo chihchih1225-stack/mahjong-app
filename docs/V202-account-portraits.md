@@ -1,0 +1,11 @@
+# V202 account avatar preview
+
+Base: V201 production, `24b33624c340402a2223474c050ef0784775d042`. This branch is for a Vercel preview, not production promotion.
+
+- An account without a saved avatar gets a skippable selector the first time it reaches the home screen in a sign-in session. Personal statistics always offers an edit entry.
+- Only an explicit save for the current account sends a PNG to the existing PocketBase `users.avatar` field. The other app write paths, scoring, room ACLs and historical records are unchanged.
+- Same-origin Vercel preview saves a temporary example in the current tab without a PocketBase mutation. Directly opening the editor lets users try the art without an account or a save button.
+- Room profiles use the existing member relation and rendering keeps initials when an image is unavailable. The score and viewer boards do not infer user identity from a guest nickname. The existing PocketBase access rules can suppress other members' avatars, in which case the player name remains visible as before.
+- The three approved "嚎啕大哭" illustrations are the short-haired man, straight long-haired woman and pony. Other combinations show the atlas's existing sad expression as "委屈臉" with no pasted mouth or tears.
+- Local browser check runs on synthetic account, room and match records. Run `node .github/tests/account-avatar-check.cjs` with Playwright browsers installed. `MAHJONG_CHROMIUM_EXECUTABLE` can select an available Chromium binary. The suite uses WebKit when installed.
+- Actual production upload and cross-account PocketBase read rules were not exercised. No production DB or deployment changes are part of this preview.
