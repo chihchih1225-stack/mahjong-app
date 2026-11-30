@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>牌桌頭像・表情試畫</title>
+<style>
+:root{color-scheme:light;--ink:#32283e;--muted:#63546c;--plum:#604976;--line:#e5ddeb;--mint:#d8ede7}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(144deg,#f6effa,#fbf6ed);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:470px;margin:auto;padding:23px 16px max(24px,env(safe-area-inset-bottom))}
+.brand{margin:0;color:#664c7c;font-weight:800;letter-spacing:.13em;font-size:11px}
+h1{margin:4px 0 6px;font-size:28px;line-height:1.22}
+p{margin:6px 0 15px;color:var(--muted);font-size:14px}
+section{padding:14px;margin-top:14px;background:#fffdfd;border:1px solid var(--line);border-radius:20px}
+.tools{margin:0 0 12px}
+.tools:last-of-type{margin:0}
+.tools__label{display:block;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:4px}
+.actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+button{min-height:44px;padding:6px 4px;border:1px solid #dfd3eb;border-radius:10px;background:#f8f4fa;color:#49375e;font:700 14px/1.25 system-ui,sans-serif;cursor:pointer}
+button[aria-pressed="true"]{background:var(--plum);color:white;border-color:var(--plum)}
+button:focus-visible{outline:3px solid #36907c;outline-offset:2px}
+figure{margin:9px 0 0}
+.hero{width:min(100%,260px);margin:auto;display:block;aspect-ratio:1;border:2px solid white;box-shadow:0 6px 16px #3a234525;border-radius:19px;object-fit:cover;background:#e6d9f7}
+figcaption{margin-top:12px;display:flex;justify-content:center;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.circle{width:44px;height:44px;object-fit:cover;border:2px solid var(--mint);border-radius:100%;background:#e6d9f7}
+footer{padding:10px 2px;color:#63546c;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<p class="brand">誰與爭鋒・頭像測試</p>
+<h1>哭臉重新畫</h1>
+<p>用男生、長髮女生和小馬試畫。這次眼睛、嘴巴和表情一起畫進肖像，可以切換看看。</p>
+<section aria-label="角色預覽">
+<div class="tools"><span class="tools__label">角色</span><div class="actions" role="group" aria-label="角色">
+<button type="button" data-role="boy" aria-pressed="true">男生</button><button type="button" data-role="girl" aria-pressed="false">長髮女生</button><button type="button" data-role="pony" aria-pressed="false">小馬</button>
+</div></div>
+<div class="tools"><span class="tools__label">表情</span><div class="actions" role="group" aria-label="表情">
+<button type="button" data-face="smile" aria-pressed="false">原本微笑</button><button type="button" data-face="cry" aria-pressed="true">重畫的哭臉</button>
+</div></div>
+<figure><img class="hero" src="./boy-cry.webp" alt="男生・重畫的哭臉" width="260" height="260">
+<figcaption><img class="circle" src="./boy-cry.webp" alt="" width="44" height="44"><span>牌桌上的小頭像大小</span></figcaption></figure>
+</section>
+<footer>這是三個試畫樣本，尚未套用到完整的頭像選單。</footer>
+</main>
+<script>
+const roleName={boy:'男生',girl:'長髮女生',pony:'小馬'}
+const faceName={smile:'原本微笑',cry:'重畫的哭臉'}
+let role='boy',face='cry'
+function select(){
+ const url='./'+role+'-'+face+'.webp'
+ document.querySelector('.hero').src=url
+ document.querySelector('.hero').alt=roleName[role]+'・'+faceName[face]
+ document.querySelector('.circle').src=url
+ document.querySelectorAll('[data-role]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===role)))
+ document.querySelectorAll('[data-face]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.face===face)))
+}
+document.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',()=>{role=b.dataset.role;select()}))
+document.querySelectorAll('[data-face]').forEach(b=>b.addEventListener('click',()=>{face=b.dataset.face;select()}))
+</script>
+</body>
+</html>
