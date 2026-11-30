@@ -2521,6 +2521,12 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 .v188-series-head h2{font-size:clamp(15px,4vw,20px);margin:0;overflow-wrap:anywhere}
 .v188-series-head button{width:auto;white-space:nowrap}
 .v188-series-head .session-back-btn{width:auto;border:0;border-radius:999px;padding:8px 10px;background:#eef3ff;color:#4b5e83;font-weight:850}
+#v132SeriesModal .v188-series-head{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:8px 0 10px}
+#v132SeriesModal .v188-series-head h2:focus{outline:none}
+.v198-series-back{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid #ddd2e9;border-radius:12px;background:#f0eaf7;color:#514163;font-size:14px;font-weight:850;box-shadow:none;touch-action:manipulation}
+.v198-series-back svg{flex:none}
+.v198-series-back:focus-visible{outline:2px solid #8a70a4;outline-offset:2px}
+.v198-series-back:active{background:#e6dbf0}
 .v188-legs{margin-top:12px}
 .v188-legs summary{cursor:pointer;font-weight:800;padding:10px 0}
 .v188-leg{margin-top:7px;text-align:left;font-size:13px}
@@ -4643,7 +4649,7 @@ function v188OpenLayer(el,parent=null){
       event.preventDefault()
       v188CloseLayer(el)
     })
-    el.querySelector('[data-v188-close]')?.setAttribute('autofocus','')
+    if(!el.querySelector('[autofocus]'))el.querySelector('[data-v188-close]')?.setAttribute('autofocus','')
     el.showModal()
     el.scrollTop=0
   }
@@ -9850,6 +9856,8 @@ async function refreshCurrentRoom(){
   button.textContent='更新中…'
   try{
     if(room?.pocketbase&&pbAuth?.token){
+      await syncRoomsFromPocketBase()
+      if(currentRoomId!==roomId)return
       try{await v37LoadSharedRoomHistory(roomId,true)}catch(e){console.warn('房間重新整理失敗',e)}
     }
     if(currentRoomId!==roomId)return
@@ -10177,40 +10185,35 @@ function v197VerifyHistoryHands(ss,nets){
   const named=values=>Object.fromEntries(players.map((p,i)=>[p,values[i]]))
   return matches[0].choices.map(({hand,change,after})=>({...hand,changes:named(change),balancesAfter:named(after)}))
 }
-function v197ProjectRoomHistory(shared,roomName){
-  const byRoomHistoryDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})
-  const localMinute=ss=>{
-    const dt=new Date(ss.startedAt||ss.createdAt)
-    return Number.isFinite(+dt)?byRoomHistoryDay.format(dt).replace(' ','T'):''
-  }
+// Identity links for the three audited legacy games. Display labels stay in PocketBase.
+const V198_AUDITED_HISTORY={
+  roomId:'i2bsu1nrsyxbmmn',
+  groups:[
+    ['0qwqwick67e5f26','ed4c3vscq8ies9i','kfu9ynoc4s7mqg1'],
+    ['2nrcau0gecf4mdh','c0y74l3bf6k9yr9','978gyza5duxt8hz'],
+    ['3xdd4dcniv5dkis','qqbzpj8e5ynsnm0','57th3slrlex75ta']
+  ]
+}
+function v197ProjectRoomHistory(shared,audited=V198_AUDITED_HISTORY){
   const sameNets=(ss,nets)=>{
     const a=sessionNets(ss),keys=Object.keys(nets)
     return Object.keys(a).length===keys.length&&keys.every(p=>Object.hasOwn(a,p)&&a[p]===nets[p])
   }
+  const scoped=new Map(shared.filter(ss=>ss.roomId===audited.roomId).map(ss=>[ss.id,ss]))
   const suppressed=new Set(),combined=[]
-  if(String(roomName||'').trim()==='Friday Night !'){
-    // These are the three verified 10/29 tables. 同日同分鐘本身不是合併依據.
-    const targets=[
-      ['2026-10-29T21:47',{'場主':-1080,'飛帆':-180,'麻俠':2120,'威':-860}],
-      ['2026-10-29T23:12',{'場主':760,'飛帆':-340,'麻俠':160,'威':-580}],
-      ['2026-10-30T00:21',{'場主':-700,'飛帆':-40,'麻俠':300,'威':440}]
-    ]
-    for(const [minute,nets] of targets){
-      const roster=Object.keys(nets)
-      const candidates=shared.filter(ss=>ss.tableNumber===1&&ss.stake==='100/20'&&localMinute(ss)===minute&&
-        ss.players.length===4&&new Set(ss.players).size===4&&ss.players.every(p=>roster.includes(p)))
-      const originals=candidates.filter(ss=>ss.hands.length&&ss.place==='秧玥'&&(!ss.historyHasFinal||sameNets(ss,nets)))
-      const summaries=candidates.filter(ss=>!ss.hands.length&&ss.historyHasFinal&&['秧玥','飛帆家'].includes(ss.place)&&sameNets(ss,nets))
-      const confirmed=summaries.filter(ss=>ss.place==='秧玥')
-      if(originals.length!==1||confirmed.length!==1)continue
-      const original=originals[0],saved=confirmed[0]
-      if(summaries.some(ss=>ss.roomId!==original.roomId))continue
-      const hands=v197VerifyHistoryHands(original,sessionNets(saved))
-      if(!hands)continue
-      combined.push({...original,id:'v197-merged-'+original.id,place:'秧玥',nets:sessionNets(saved),hands,remote:false,
-        historyMerged:true,historyDuplicates:original.hands.length-hands.length})
-      for(const ss of [original,...summaries])suppressed.add(ss.id)
-    }
+  const validSummary=(row,original)=>row?.historyHasFinal&&!row.hands.length&&row.stake===original.stake&&
+    row.tableNumber===original.tableNumber&&row.players.length===4&&new Set(row.players).size===4&&
+    row.players.every(name=>original.players.includes(name))
+  for(const [sourceId,settlementId,duplicateId] of audited.groups){
+    const original=scoped.get(sourceId),saved=scoped.get(settlementId),copy=scoped.get(duplicateId)
+    if(!original?.hands.length||!validSummary(saved,original))continue
+    const nets=sessionNets(saved)
+    if((original.historyHasFinal&&!sameNets(original,nets))||(copy&&(!validSummary(copy,original)||!sameNets(copy,nets))))continue
+    const hands=v197VerifyHistoryHands(original,nets)
+    if(!hands)continue
+    combined.push({...original,id:'v197-merged-'+original.id,nets,hands,remote:false,
+      historyMerged:true,historyDuplicates:original.hands.length-hands.length})
+    for(const ss of [original,saved,copy])if(ss)suppressed.add(ss.id)
   }
   // Preserve legacy replacement behaviour for unrelated records.
   const byIdentity=new Map()
@@ -10311,7 +10314,7 @@ async function v37LoadSharedRoomHistory(roomId=currentRoomId,force=false){
         })
       }
     })
-    const visibleShared=v197ProjectRoomHistory(shared,room?.name)
+    const visibleShared=v197ProjectRoomHistory(shared)
     try{localStorage.removeItem(V140_HIDDEN_LEGACY_KEY)}catch(e){}
     ensureAppData()
     // Keep only this room's shared history. Other rooms and active scoring are untouched.
@@ -10863,12 +10866,14 @@ function badgeHtml(rows,sessions){
 
 
 const v188HistoryDate=new Intl.DateTimeFormat('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'})
+function v198HistoryRoomName(ss){
+  return appData?.rooms?.find(room=>room.id===ss?.roomId)?.name||ss?.roomName||'牌局'
+}
 function sessionRowHtml(ss){
-  const room=appData.rooms.find(r=>r.id===ss.roomId)
   const day=new Date(ss.startedAt||ss.createdAt),date=Number.isFinite(+day)?v188HistoryDate.format(day):'日期未填'
   const ti=sessionTimeInfo(ss)
   const result=Object.entries(sessionNets(ss)).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${escapeHtml(n)} ${money(v)}`).join('・')
-  return `<button type="button" class="session-row" data-history-id="${escapeHtml(ss.id)}" aria-haspopup="dialog"><span class="session-head"><span>${date}・${escapeHtml(room?.name||ss.roomName||'牌局')}</span><span>${escapeHtml(ss.stake||'')} ›</span></span><span class="session-result">${result}</span><span class="session-time-row">⏱️ ${escapeHtml(ti.duration)}</span></button>`
+  return `<button type="button" class="session-row" data-history-id="${escapeHtml(ss.id)}" aria-haspopup="dialog"><span class="session-head"><span>${date}・${escapeHtml(v198HistoryRoomName(ss))}</span><span>${escapeHtml(ss.stake||'')} ›</span></span><span class="session-result">${result}</span><span class="session-time-row">⏱️ ${escapeHtml(ti.duration)}</span></button>`
 }
 function historySessionPlayers(ss){
   const roster=ss.players?.length?ss.players:winds.map(wind=>ss.cashflowSeatNames?.[wind]||ss.seatMap?.[wind]?.name).filter(Boolean)
@@ -11101,7 +11106,7 @@ function showSessionDetail(id,parent=null){
   const statsHtml=sessionDetailStatsHtml(ss)
   const perHandHtml=v1852SessionHandsHtml(ss)
   const historyNotes=[
-    ss.historyMerged?'合併核對原始逐把與秧玥結算，這一將只計一次。':'',
+    ss.historyMerged?'合併核對原始逐把與正式結算，這一將只計一次。':'',
     ss.historyDuplicates?`已用逐把餘額與正式結算核對 ${ss.historyDuplicates} 筆同把紀錄，各把只計一次。`:'',
     ss.historyUnverifiedRepeats?'有同把紀錄尚未核對，保留原始明細，請以上方結算為準。':''
   ].filter(Boolean)
@@ -11115,7 +11120,7 @@ function showSessionDetail(id,parent=null){
   const chartHands=chartNeedsCorrection?[...(ss.hands||[]),{result:'結算校正',round:'正式結算',changes:correction}]:ss.hands||[]
   const handsHtml=(ss.hands||[]).length?`<div style="margin-top:16px"><h3>本場輸贏折線圖</h3><div class="trend-chart">${trendChartHtml(chartHands,chartPlayers,true)}</div>${chartNeedsCorrection?'<div class="career-note" style="margin-top:8px">最後一點為正式結算校正（不是新增牌局）；逐把資料與正式結算均未修改。</div>':''}</div>`:''
   const div=document.createElement('dialog'); div.id='sessionDetailModal'; div.className='modal history-dialog';div.setAttribute('aria-label','歷史牌局明細')
-  div.innerHTML=`<div class="modal-box session-detail-box" style="max-width:720px"><div class="toprow session-detail-sticky"><div><div class="muted">${escapeHtml(ti.range)}</div><h2 style="margin:3px 0">${ss.roomName||'牌局'}</h2><div class="session-duration-chip">⏱️ 本場耗時 ${escapeHtml(ti.duration)}</div></div><div class="modal-nav-actions"><button class="session-back-btn" data-v188-close>${parent?.id==='v132SeriesModal'?'← 返回連打合計':parent?.id==='roomMemberStatsModal'?'← 返回歷史戰績':parent?.id==='v188PairModal'?'← 返回同桌明細':'← 返回房間'}</button><button class="modal-close-round" data-v188-close aria-label="關閉">×</button></div></div><div class="career-note">${ss.stake||''}${ss.place?'・'+ss.place:''}</div><div style="margin-top:14px">${rows}${missingScoreHtml}${totalHtml}</div>${historyNote}${cashflowHtml}${statsHtml}${handsHtml}${perHandHtml}${deleteButton}</div>`
+  div.innerHTML=`<div class="modal-box session-detail-box" style="max-width:720px"><div class="toprow session-detail-sticky"><div><div class="muted">${escapeHtml(ti.range)}</div><h2 style="margin:3px 0">${escapeHtml(v198HistoryRoomName(ss))}</h2><div class="session-duration-chip">⏱️ 本場耗時 ${escapeHtml(ti.duration)}</div></div><div class="modal-nav-actions"><button class="session-back-btn" data-v188-close>${parent?.id==='v132SeriesModal'?'← 返回連打合計':parent?.id==='roomMemberStatsModal'?'← 返回歷史戰績':parent?.id==='v188PairModal'?'← 返回同桌明細':'← 返回房間'}</button><button class="modal-close-round" data-v188-close aria-label="關閉">×</button></div></div><div class="career-note">${ss.stake||''}${ss.place?'・'+ss.place:''}</div><div style="margin-top:14px">${rows}${missingScoreHtml}${totalHtml}</div>${historyNote}${cashflowHtml}${statsHtml}${handsHtml}${perHandHtml}${deleteButton}</div>`
   v188OpenLayer(div,parent)
 }
 
@@ -13034,7 +13039,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V197'
+  const APP_VERSION='V198'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -13912,7 +13917,7 @@ function v125SeriesRowHtml(g){
   const first=sessions[0]||{},date=new Date(first.seriesStartedAt||first.startedAt||first.createdAt).toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'})
   const result=Object.entries(totals).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${escapeHtml(n)} ${money(v)}`).join('・')
   const ids=sessions.map(x=>x.id)
-  return `<button type="button" class="v125-series-row v132-history-row session-row" data-history-series="${escapeHtml(JSON.stringify(ids))}" aria-haspopup="dialog"><span class="session-head"><span>${date}・${escapeHtml(first.roomName||'牌局')}</span><span>${escapeHtml(first.stake||'')}・${sessions.length} 將 ›</span></span><span class="session-result">${result}</span><span class="session-time-row">連打 ${sessions.length} 將・點擊查看每一將</span></button>`
+  return `<button type="button" class="v125-series-row v132-history-row session-row" data-history-series="${escapeHtml(JSON.stringify(ids))}" aria-haspopup="dialog"><span class="session-head"><span>${date}・${escapeHtml(v198HistoryRoomName(first))}</span><span>${escapeHtml(first.stake||'')}・${sessions.length} 將 ›</span></span><span class="session-result">${result}</span><span class="session-time-row">連打 ${sessions.length} 將・點擊查看每一將</span></button>`
 }
 let v188HistoryLimit=3,v188HistoryGroups=[],v188HistoryLoaded=false
 function v125RenderRoomHistory(sessions){
@@ -14054,7 +14059,7 @@ function v132OpenSeries(ids){
     `<div style="margin-top:16px"><h3>連打累積輸贏走勢</h3><div class="trend-chart">${trendChartHtml(chartHands,players,true)}</div>${chartRosterNote}${needsSettlementPoint?'<div class="career-note" style="margin-top:8px">最後一點為正式結算校正（非實際牌局）；逐把紀錄與原始金流未修改。</div>':''}</div>`:''
   const cashflowHtml=historyCashflowHtml(sessions,{series:true})
   const detailHtml=sessions.map((ss,i)=>`<button type="button" class="secondary v188-leg" data-v188-leg="${escapeHtml(ss.id)}">第 ${i+1} 將・${escapeHtml(ss.stake||'')}・查看 ›</button>`).join('')
-  div.innerHTML=`<div class="modal-box" style="max-width:620px;margin:0 auto;min-width:0"><div class="v188-series-head"><h2>連打 ${sessions.length} 將・合計</h2><button type="button" class="session-back-btn" data-v188-close>← 房間</button><button type="button" class="modal-close-round" aria-label="關閉" data-v188-close>×</button></div><div class="career-note" style="margin:10px 0 12px">${sameStake?escapeHtml(stake)+'・':''}合併顯示一次打牌的總輸贏</div><div style="padding:2px 12px 10px;background:var(--card,#fff);border-radius:14px">${totalsHtml}</div>${totalSum!==0?`<div class="career-note" style="margin-top:8px">⚠️ 合計不平衡：${money(totalSum)}，請檢查原始牌局</div>`:''}${cashflowHtml}${handCheckNote}${aggregateStats}${aggregateChart}<details class="v188-legs"><summary>查看每一將（${sessions.length} 將）</summary>${detailHtml}</details></div>`
+  div.innerHTML=`<div class="modal-box" style="max-width:620px;margin:0 auto;min-width:0"><div class="v188-series-head"><h2 tabindex="-1" autofocus>連打 ${sessions.length} 將・合計</h2><button type="button" class="v198-series-back" data-v188-close><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" fill="none"><path d="m10 3.5-4.5 4.5 4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>返回房間</button></div><div class="career-note" style="margin:10px 0 12px">${sameStake?escapeHtml(stake)+'・':''}合併顯示一次打牌的總輸贏</div><div style="padding:2px 12px 10px;background:var(--card,#fff);border-radius:14px">${totalsHtml}</div>${totalSum!==0?`<div class="career-note" style="margin-top:8px">⚠️ 合計不平衡：${money(totalSum)}，請檢查原始牌局</div>`:''}${cashflowHtml}${handCheckNote}${aggregateStats}${aggregateChart}<details class="v188-legs"><summary>查看每一將（${sessions.length} 將）</summary>${detailHtml}</details></div>`
   v188OpenLayer(div)
   div.querySelectorAll('[data-v188-leg]').forEach(b=>b.onclick=()=>showSessionDetail(b.dataset.v188Leg,div))
   div.v188Refresh=()=>{

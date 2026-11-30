@@ -67,7 +67,7 @@ async function check(browser,options){
       const ambiguous={...duplicate,hands:[firstA,{...firstA,tai:1},secondA]};
       const noFinal={...duplicate,historyHasFinal:false};
       const badPayments={...duplicate,hands:[firstA,{...firstA,winner:'丙'},secondA]};
-      const kept=a=>v197ProjectRoomHistory([a],'測試房')[0];
+      const kept=a=>v197ProjectRoomHistory([a])[0];
       const beforeVerify=JSON.stringify([duplicate,exact,ambiguous,noFinal,badPayments,opening]);
       const duplicateVerification={
         unique:kept(duplicate),exact:kept(exact),ambiguous:kept(ambiguous),noFinal:kept(noFinal),badPayments:kept(badPayments),
@@ -85,10 +85,13 @@ async function check(browser,options){
       const unrelated={...right,id:'different-table',tableNumber:2};
       const legacyInput=[source,right,wrong,unrelated];
       const legacyBefore=JSON.stringify(legacyInput);
+      const audited={roomId:'room',groups:[[source.id,right.id,wrong.id]]};
       const legacyVerification={
-        combined:v197ProjectRoomHistory(legacyInput,'Friday Night !'),
-        otherRoom:v197ProjectRoomHistory(legacyInput,'測試房'),
-        missingProof:v197ProjectRoomHistory([source,wrong,unrelated],'Friday Night !'),
+        combined:v197ProjectRoomHistory(legacyInput,audited),
+        renamed:v197ProjectRoomHistory(legacyInput.map(row=>({...row,roomName:'場主的主場',place:'PB 測試地點'})),audited),
+        otherRoom:v197ProjectRoomHistory(legacyInput.map(row=>({...row,roomId:'other',roomName:'Friday Night !'})),audited),
+        missingProof:v197ProjectRoomHistory([source,wrong,unrelated],audited),
+        differentNet:v197ProjectRoomHistory([source,right,{...wrong,nets:{...legacyNets,'威':-959,'場主':-981}}],audited),
         beforeUnchanged:legacyBefore===JSON.stringify(legacyInput)
       };
       const read=selector=>{
@@ -169,10 +172,16 @@ async function check(browser,options){
     assert.equal(composite.hands.length,1);
     assert.equal(composite.nets.麻俠,2120);
     assert.equal(composite.remote,false);
+    const renamed=lv.renamed.find(s=>s.historyMerged);
+    assert.equal(renamed.roomName,'場主的主場');
+    assert.equal(renamed.place,'PB 測試地點');
+    assert.deepEqual(renamed.nets,composite.nets);
+    assert.equal(lv.renamed.length,2);
     assert.ok(lv.combined.some(s=>s.id==='different-table'));
     assert.equal(lv.otherRoom.some(s=>s.historyMerged),false);
     assert.ok(lv.missingProof.some(s=>s.id==='source-leg'));
     assert.equal(lv.missingProof.some(s=>s.historyMerged),false);
+    assert.equal(lv.differentNet.some(s=>s.historyMerged),false);
     const {rotated,rotatedLedger,partial,netRoster}=results;
     assert.deepEqual(rotated.displayedLegs,['leg1','leg2','leg3']);
     assert.match(rotated.cards.乙,/出場 1 將[\s\S]*被自摸 1次[\s\S]*被誰自摸：甲 1次/);

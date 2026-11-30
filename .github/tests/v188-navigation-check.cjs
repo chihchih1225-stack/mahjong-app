@@ -133,15 +133,22 @@ async function readOnly(browser,options){
     await p.evaluate(id=>appData.sessions.find(s=>s.id===id).hands.shift(),id);
     await p.locator('#roomHistory .v125-series-row').click();
     const title=await p.locator('#v132SeriesModal .v188-series-head').evaluate(e=>{
-      const [h,b]=e.children;return [h.getBoundingClientRect().width,b.getBoundingClientRect().width];
+      const [h,b]=e.children;
+      const button=b.getBoundingClientRect();
+      return {title:h.getBoundingClientRect().width,button:button.width,height:button.height,
+        children:e.children.length,focus:document.activeElement===h,inside:button.right<=innerWidth};
     });
-    assert.ok(title[0]>title[1],JSON.stringify(title));
+    assert.ok(title.title>title.button&&title.height>=44&&title.children===2&&title.focus&&title.inside,JSON.stringify(title));
     await p.locator('#v132SeriesModal summary').click();
     await p.locator('#v132SeriesModal [data-v188-leg]').first().click();
     assert.match(await p.locator('#sessionDetailModal .session-back-btn').textContent(),/連打合計/);
     await p.locator('#sessionDetailModal .session-back-btn').click();
     assert.ok(await p.locator('#v132SeriesModal details').evaluate(e=>e.open));
-    await p.locator('#v132SeriesModal .modal-close-round').click();
+    await p.getByRole('button',{name:'返回房間',exact:true}).last().click();
+    assert.equal(await p.locator('#v132SeriesModal').count(),0);
+    await p.locator('#roomHistory .v125-series-row').click();
+    await p.keyboard.press('Escape');
+    assert.equal(await p.locator('#v132SeriesModal').count(),0);
 
     await p.evaluate(n=>openRoomMemberStats('',n),names[0]);
     await p.locator('.v119-history-toggle').click();await p.locator('.v119-history-more').click();
