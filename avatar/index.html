@@ -111,32 +111,89 @@ function portraitTile(role,hair,expression,skin,hairColor){
    d[i*4+3]=Math.round(.25*a+.75*edge)
  }
  c.putImageData(pixels,0,0)
- const portrait=animal?tile:frameBust(tile)
+ const portrait=animal?tile:frameBust(tile,role===0?frontLocks.get(hair):null)
  cacheTile(id,portrait);return portrait
+}
+
+// Only the locks intersecting the atlas edge or baked-in teal shoulder need
+// finishing. Coordinates are in the extracted 256px source tile, before framing.
+// The face, naturally complete locks, rear hair and approved cry art keep their
+// original pixels. The new front layer borrows the original strand colours.
+const frontLocks=new Map([
+ [4,[[55,88,241,306,-6,5],[204,240,222,299,12,-4]]], // straight
+ [5,[[56,86,246,290,-1,-2,268],[190,217,246,288,2,2,267]]], // twin braids
+ [8,[[40,78,221,293,-12,2],[193,229,222,285,10,-3]]] // half-up
+])
+const sourceHeight=320
+function finishFrontLocks(source,locks){
+ const art=document.createElement('canvas');art.width=256;art.height=sourceHeight
+ const c=art.getContext('2d')
+ const pixels=source.getContext('2d').getImageData(0,0,256,256).data
+ const layer=c.createImageData(256,sourceHeight),out=layer.data
+ out.set(pixels)
+ for(const [left,right,start,end,sway,bend,tie] of locks){
+   const center=(left+right)/2,half=(right-left)/2
+   for(let y=start;y<end;y++){
+     const t=(y-start)/(end-start)
+     const mid=center+sway*t+Math.sin(t*Math.PI)*bend
+     const width=half*Math.pow(1-t*t,.68)*(tie?1-.30*clamp((y-tie+8)/17):1-.14*t)
+     const fade=clamp((y-start)/11)
+     // Follow the strand grain through the overlap and taper into a soft tip.
+     const sy=Math.min(tie?252:start+1,Math.floor(start-6+(y-start)*.46))
+     for(let x=Math.ceil(mid-width);x<=Math.floor(mid+width);x++){
+       const sx=center+(x-mid)/width*half
+       const x0=Math.floor(sx),u=sx-x0
+       const p=(sy*256+x0)*4,q=p+4,dst=(y*256+x)*4
+       const a=pixels[p+3]*(1-u),b=pixels[q+3]*u,alpha=a+b
+       if(!alpha)continue
+       const edge=clamp((width-Math.abs(x-mid))/2.4)
+       const tipAlpha=alpha*fade*edge
+       // In the overlap, crossfade under the atlas hair so a horizontal cut
+       // from the original sweater or sheet edge cannot show through.
+       const original=pixels[dst+3]||0
+       const oldAlpha=original*(1-fade*clamp(tipAlpha/165))
+       const newAlpha=tipAlpha*(1-oldAlpha/255)
+       const combined=oldAlpha+newAlpha
+       if(!combined)continue
+       const band=tie?clamp(1-Math.abs(y-tie-.14*(x-mid))/2.2):0
+       for(let ch=0;ch<3;ch++){
+         const grain=(pixels[p+ch]*a+pixels[q+ch]*b)/alpha
+         const color=grain*(1-.14*t-.29*band)
+         out[dst+ch]=(color*newAlpha+(pixels[dst+ch]||0)*oldAlpha)/combined
+       }
+       out[dst+3]=combined
+     }
+   }
+ }
+ c.putImageData(layer,0,0)
+ return art
 }
 
 // The head uses a fixed scale across haircuts, with a smooth compression below the jaw.
 function bustY(y){return 9+.77*y-.16*Math.max(0,y-177)}
 const bustRows=Array.from({length:256},(_,row)=>{
  const dst=row+.5
- if(dst<bustY(0)||dst>bustY(256))return null
- let low=0,high=256
+ if(dst<bustY(0)||dst>bustY(sourceHeight))return null
+ let low=dst<=bustY(256)?0:256,high=dst<=bustY(256)?256:sourceHeight
  for(let i=0;i<12;i++){
    const mid=(low+high)/2
    if(bustY(mid)<dst)low=mid
    else high=mid
  }
  const y=(low+high)/2,width=256*.77
- return [(256-width)/2,width,Math.min(255,Math.max(0,y-.5))]
+ return [(256-width)/2,width,Math.min(sourceHeight-1,Math.max(0,y-.5))]
 })
-function frameBust(source){
+function frameBust(source,locks){
+ if(locks)source=finishFrontLocks(source,locks)
  const framed=document.createElement('canvas');framed.width=framed.height=256
  const c=framed.getContext('2d'),output=c.createImageData(256,256),out=output.data
- const rgba=source.getContext('2d').getImageData(0,0,256,256).data
+ const rgba=source.getContext('2d').getImageData(0,0,256,source.height).data
  for(let row=0;row<256;row++){
    if(!bustRows[row])continue
-   const [left,width,y]=bustRows[row]
-   const y0=Math.floor(y),y1=Math.min(255,y0+1),v=y-y0
+   const [left,width,sy]=bustRows[row]
+   if(sy>source.height-.5)continue
+   const y=Math.min(source.height-1,sy)
+   const y0=Math.floor(y),y1=Math.min(source.height-1,y0+1),v=y-y0
    for(let x=Math.ceil(left);x<Math.floor(left+width);x++){
      const sx=Math.max(0,Math.min(255,(x+.5-left)*256/width-.5))
      const x0=Math.floor(sx),x1=Math.min(255,x0+1),u=sx-x0

@@ -21,6 +21,68 @@ const rows=[{id:'member-own',user:fakeOwn.id,nickname:fakeOwn.name,role:'owner'}
  {id:'member-none',user:unselected.user,nickname:unselected.display_name,role:'member'}]
 const plist=[own,peer,guest,unselected]
 
+async function verifyHairOptions(pg,frame,writes,close){
+  const options=frame.locator('.picks button')
+  // Verify the lower front-lock pixels for each atlas expression, even on a
+  // different skin / hair colour. Before the fix there are no pixels here.
+  const missing=await frame.locator('.portrait').evaluate(()=>{
+   const failures=[]
+   for(const hair of [4,5,8])for(let expr=0;expr<9;expr++)for(const [skin,color] of [[0,0],[8,6]]){
+    const tile=portraitTile(0,hair,expr,skin,color)
+    const pixels=tile.getContext('2d').getImageData(0,200,256,9).data
+    for(const [left,right] of [[40,104],[166,230]]){
+     let solid=0
+     for(let y=0;y<9;y++)for(let x=left;x<right;x++){
+      if(pixels[(y*256+x)*4+3]>140)solid++
+     }
+     if(solid<22)failures.push({hair,expr,skin,color,left,solid})
+    }
+   }
+   return failures
+  })
+  assert.deepEqual(missing,[])
+  const distinct=new Set()
+  for(let role=0;role<2;role++)for(let hair=0;hair<9;hair++){
+   await frame.locator('[data-slot="0"]').click()
+   await options.nth(role).click()
+   await frame.locator('[data-slot="2"]').click()
+   await options.first().click()
+   await frame.locator('[data-slot="1"]').click()
+   assert.equal(await options.count(),9)
+   await options.nth(hair).click()
+   const portrait=await frame.locator('.portrait').evaluate(canvas=>{
+    const rgba=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data
+    const identical=(a,b)=>a.every((v,i)=>v===b[i])
+    const selected=document.querySelector('.picks [aria-pressed="true"] canvas')
+    const seat=document.querySelector('.seat canvas')
+    for(const shown of [selected,seat]){
+     const control=document.createElement('canvas')
+     control.width=shown.width;control.height=shown.height
+     paint(control,look)
+     if(!identical(rgba(control),rgba(shown)))throw new Error('Inconsistent avatar thumbnail')
+    }
+    return canvas.toDataURL()
+   })
+   assert(!distinct.has(portrait),'hair options should be distinct')
+   distinct.add(portrait)
+   await frame.locator('#save').click()
+   await close()
+   const saved=await pg.locator('#profileAvatarButton img').evaluate(async img=>{
+    const blob=await (await fetch(img.src)).blob()
+    return await new Promise((resolve,reject)=>{
+     const reader=new FileReader();reader.onload=()=>resolve(reader.result)
+     reader.onerror=reject;reader.readAsDataURL(blob)
+    })
+   })
+   assert.equal(saved,portrait,'the main account display must use the editor output unchanged')
+   assert.equal(writes.length,0)
+   await pg.locator('#profileAvatarButton').click()
+   await options.first().waitFor()
+   assert.match(await pg.locator('.account-avatar-dialog iframe').getAttribute('src'),new RegExp('look='+role+'-'+hair+'-0-0-0-0-0'))
+  }
+  assert.equal(distinct.size,18)
+}
+
 async function run(browser,preview){
  const origin=preview?'http://v202-avatars.vercel.app':'http://mahjong-avatar.test'
  const context=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'})
@@ -117,7 +179,9 @@ async function run(browser,preview){
    assert.match(await pg.locator('#profileAvatarButton img').getAttribute('src'),/^blob:/)
    await pg.locator('#profileAvatarButton').tap()
    assert.match(await pg.locator('iframe').getAttribute('src'),/look=1-0-7-0-0-0-0/)
+   await verifyHairOptions(pg,frame,writes,()=>dlg.waitFor({state:'detached'}))
    await pg.locator('.account-avatar-dialog [type=button]').first().tap()
+   assert.deepEqual(errors,[])
    return
   }
   await save.tap()
@@ -180,7 +244,7 @@ async function main(){
   const browser=await engine.launch(executablePath?{executablePath,args:['--no-sandbox']}:{})
   try{
    await run(browser,false);await run(browser,true)
-   console.log(engine.name()+': login/skip, save failure/retry, refresh, room/score/viewer avatar and guest isolation pass')
+   console.log(engine.name()+': all 18 hair options and thumbnails, preview saves, login/skip, retry, refresh, room/score/viewer and guest isolation pass')
   }finally{await browser.close()}
  }
 }
