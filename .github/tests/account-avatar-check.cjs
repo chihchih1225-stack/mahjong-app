@@ -13,7 +13,9 @@ assert.equal(valid([2,1,0,0,0,0,0]),false)
 assert.deepEqual(fromFile('lookv2o000000_q42x.png'),[24,0,0,0,0,0,0])
 assert.equal(toFile([12,0,7,0,13,0,0]),'lookv2c070d00.png')
 assert.equal(valid([12,0,7,1,13,0,0]),false)
-assert.equal(fromFile('lookv2p070d00_bad.png'),null)
+assert.equal(fromFile('lookv2q070d00_bad.png'),null)
+assert.deepEqual(fromFile('lookv2p000e00_z.png'),[25,0,0,0,14,0,0])
+assert.equal(toFile([25,0,0,0,14,0,0]),'lookv2p000e00.png')
 
 const fakeOwn={id:'test-user',name:'測試會員',email:'tester@example.test',avatar:''}
 const fixtureRoom='fixture-room',guest={id:'player-guest',room:fixtureRoom,display_name:'臨時訪客',player_type:'guest',user:''}
@@ -28,10 +30,10 @@ const plist=[own,peer,guest,unselected]
 
 async function verifyAnimals(pg,frame,writes,close){
  const options=frame.locator('.picks button')
- const names=['小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚','小熊貓','熊貓','企鵝','乳牛','小老虎','小象','無尾熊','小獅子','小羊','小龍','小老鼠','小猴子','馬來貘','食蟻獸','樹懶','鸚鵡']
+ const names=['小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚','小熊貓','熊貓','企鵝','乳牛','小老虎','小象','無尾熊','小獅子','小羊','小龍','小老鼠','小猴子','馬來貘','食蟻獸','樹懶','鸚鵡','小刺蝟']
  const captures=await frame.locator('.portrait').evaluate(()=>{
   const failures=[],gathered=[]
-  for(let role=2;role<25;role++){
+  for(let role=2;role<26;role++){
    const poses=new Set()
    for(let expr=0;expr<9;expr++){
     const tile=portraitTile(role,expr)
@@ -45,7 +47,7 @@ async function verifyAnimals(pg,frame,writes,close){
   }
   return {failures,unique:new Set(gathered).size}
  })
- assert.deepEqual(captures,{failures:[],unique:23})
+ assert.deepEqual(captures,{failures:[],unique:24})
  const distinct=new Set()
  for(const [i,name] of names.entries()){
   await frame.locator('[data-slot="0"]').click()
@@ -93,9 +95,9 @@ async function run(browser,preview){
    const request=route.request(), u=new URL(request.url()),pathname=u.pathname,method=request.method()
    if(u.origin===origin){
     const file=pathname==='/'?'index.html':pathname.slice(1)
-    if(!/^(index\.html|avatar\/[\w.-]+)$/.test(file))return route.abort()
+    if(!/^(index\.html|(?:avatar|icons)\/[\w.-]+)$/.test(file))return route.abort()
     const suffix=file.split('.').pop()
-    return route.fulfill({status:200,contentType:{html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',webp:'image/webp'}[suffix],body:readFileSync(file)})
+    return route.fulfill({status:200,contentType:{html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',webp:'image/webp',png:'image/png'}[suffix],body:readFileSync(file)})
    }
    if(u.origin!=='https://api.mahjongbattle.app')return route.abort()
    const cors={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization, content-type','access-control-allow-methods':'GET, POST, PATCH, OPTIONS'}
@@ -125,6 +127,9 @@ async function run(browser,preview){
   await pg.locator('#authSubmitBtn').tap()
   const dlg=pg.locator('.account-avatar-dialog[open]')
   await dlg.waitFor()
+  const cover=pg.locator('.animal-cover')
+  await cover.evaluate(img=>img.decode())
+  assert.equal(await cover.getAttribute('src'),'/icons/mahjong-animals-cover.webp')
   assert.equal(await writes.length,0,'first login should not auto assign')
   await dlg.getByText('稍後再選').tap()
   await dlg.waitFor({state:'detached'})
@@ -134,7 +139,7 @@ async function run(browser,preview){
   const options=frame.locator('.picks button')
   const select=label=>frame.getByRole('button',{name:label,exact:true}).tap()
   await options.first().waitFor()
-  assert.equal(await options.count(),23)
+  assert.equal(await options.count(),24)
   assert.equal(await frame.getByRole('button',{name:/^(男生|女生|髮型|膚色|髮色)$/}).count(),0)
   await select('小馬')
   await frame.locator('[data-slot="2"]').tap()
@@ -151,9 +156,13 @@ async function run(browser,preview){
   assert(await frame.locator('body').evaluate(el=>el.scrollWidth<=innerWidth))
   if(preview){
    await frame.locator('[data-slot="4"]').tap()
-   assert.equal(await options.count(),14)
-   await select('麻將樂園')
+   assert.equal(await options.count(),15)
+   await select('月光竹林')
    assert.equal(await exactCry('pony'),false)
+   assert.equal(await frame.locator('.portrait').evaluate(()=>look[4]),14)
+   const bamboo=await frame.locator('.portrait').evaluate(canvas=>canvas.toDataURL())
+   await select('麻將樂園')
+   assert.notEqual(await frame.locator('.portrait').evaluate(canvas=>canvas.toDataURL()),bamboo)
    await select('薰衣草')
    await frame.locator('[data-slot="2"]').tap()
    await select('微笑')
@@ -234,7 +243,7 @@ async function main(){
   const browser=await engine.launch(executablePath?{executablePath,args:['--no-sandbox']}:{})
   try{
    await run(browser,false);await run(browser,true)
-   console.log(engine.name()+': all 23 animals and thumbnails, preview saves, login/skip, retry, refresh, room/score/viewer and guest isolation pass')
+   console.log(engine.name()+': all 24 animals and thumbnails, preview saves, login/skip, retry, refresh, room/score/viewer and guest isolation pass')
   }finally{await browser.close()}
  }
 }

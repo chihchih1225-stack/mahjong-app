@@ -1,5 +1,5 @@
 (function(root){
-  const limits=Object.freeze([25,1,9,1,14,1,1])
+  const limits=Object.freeze([26,1,9,1,15,1,1])
   const valid=look=>Array.isArray(look)&&look.length===limits.length&&
     look[0]>=2&&limits.every((limit,i)=>Number.isInteger(look[i])&&look[i]>=0&&look[i]<limit)
   const fresh=()=>[2,0,0,0,0,0,0]

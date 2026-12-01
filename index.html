@@ -32,8 +32,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="誰與爭鋒">
-<link rel="apple-touch-icon" sizes="180x180" href="/icons/crown-bunny-180.png">
-<link rel="icon" type="image/png" sizes="32x32" href="/icons/crown-bunny-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/mahjong-animals-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/mahjong-animals-32.png">
 <meta name="application-name" content="誰與爭鋒">
 
 
@@ -425,6 +425,16 @@ input{
 .hero{
   text-align:center;
   background:linear-gradient(145deg,#fff,#fffaf2);
+}
+
+
+.animal-cover{
+  display:block;
+  width:clamp(132px,43vw,185px);
+  height:auto;
+  margin:0 auto 12px;
+  border-radius:22px;
+  box-shadow:0 5px 17px #29194224;
 }
 
 
@@ -2629,12 +2639,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 
 
   <div class="card hero compact-hero">
-    <div class="mahjong-art">
-      <div class="art-tile red">中</div>
-      <div class="art-tile green">發</div>
-      <div class="art-tile white-dragon" aria-label="白皮"><div class="white-dragon-frame"></div></div>
-      <div class="art-die" aria-label="骰子"><span class="pip p1"></span><span class="pip p2"></span><span class="pip p3"></span><span class="pip p4"></span><span class="pip p5"></span></div>
-    </div>
+    <img class="animal-cover" src="/icons/mahjong-animals-cover.webp" width="512" height="512" alt="戴皇冠的兔子和動物朋友們圍桌打麻將">
     <div class="hero-title">誰與爭鋒</div>
     <div class="hero-sub">我的麻將生涯</div>
   </div>

@@ -11,16 +11,16 @@
 <script>
 const categories=[[0,'動物'],[2,'表情'],[4,'背景']]
 const labels={
- 0:['小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚','小熊貓','熊貓','企鵝','乳牛','小老虎','小象','無尾熊','小獅子','小羊','小龍','小老鼠','小猴子','馬來貘','食蟻獸','樹懶','鸚鵡'],
+ 0:['小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚','小熊貓','熊貓','企鵝','乳牛','小老虎','小象','無尾熊','小獅子','小羊','小龍','小老鼠','小猴子','馬來貘','食蟻獸','樹懶','鸚鵡','小刺蝟'],
  2:['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉','超開心','嚎啕大哭','超生氣'],
- 4:['薰衣草','薄荷綠','奶油白','蜜桃粉','晴空藍','杏仁奶茶','玉石青','晚霞橘','午夜藍','彩紙派對','莓果格紋','海鹽泡泡','星光夜空','麻將樂園']
+ 4:['薰衣草','薄荷綠','奶油白','蜜桃粉','晴空藍','杏仁奶茶','玉石青','晚霞橘','午夜藍','彩紙派對','莓果格紋','海鹽泡泡','星光夜空','麻將樂園','月光竹林']
 }
 const backdrops=[
  ['#f1e6ff','#cfb6ec'],['#ecfff6','#a9d9c5'],['#fffdf4','#eedcb0'],
  ['#fff1f3','#ecb6c6'],['#effaff','#a9cdec'],['#fbf1e9','#d7b39c'],
  ['#e2f5ee','#71a8a5'],['#fff1d9','#ecac95'],['#727997','#333951'],
  ['#fff3a7','#ffb3ae'],['#ffedf5','#e8a1bb'],['#e3fcff','#87cfcf'],
- ['#a1a4ff','#414178'],['#eefbcf','#a0d5b6']
+ ['#a1a4ff','#414178'],['#eefbcf','#a0d5b6'],['#83b9a9','#204c48']
 ]
 const {valid:validLook,fresh}=mahjongAvatarLook
 let look=fresh(),active=0
@@ -57,7 +57,7 @@ function portraitTile(role,expression){
  const matrix=atlas>=3,newAnimal=atlas>=4
  const row=newAnimal?(role%2===0?2:0)+Math.floor(base/3):matrix?Math.floor(base/3):role-[2,5,9][atlas]
  const col=matrix?base%3:base
- const c=tile.getContext('2d'),w=sheet.width/(matrix?3:6),h=sheet.height/(newAnimal?4:[3,4,3,2][atlas])
+ const c=tile.getContext('2d'),w=sheet.width/(matrix?3:6),h=sheet.height/(role===25?2:newAnimal?4:[3,4,3,2][atlas])
  c.drawImage(sheet,col*w+1,row*h+1,w-2,h-2,0,0,256,256)
  removeBackdrop(tile,newAnimal?'new':'studio')
  cacheTile(id,tile);return tile
@@ -104,7 +104,7 @@ const animalCrops=[
  {size:124,y:-4},{size:125,y:-3},{size:135,y:-7},
  {size:127,y:-4},{size:124,y:-2},{size:121,y:-2},{size:132,y:-6},
  {size:112,y:2},{size:113,y:2},{size:111,y:2},{size:112,y:2},
- ...Array.from({length:12},()=>({size:98,y:2}))
+ ...Array.from({length:13},()=>({size:98,y:2}))
 ]
 
 function star(ctx,x,y,r){
@@ -120,6 +120,26 @@ function paintBackdrop(c,background){
  const gradient=c.createRadialGradient(44,33,5,50,46,76)
  gradient.addColorStop(0,light);gradient.addColorStop(1,shadow)
  c.fillStyle=gradient;c.fillRect(0,0,100,100)
+ if(background===14){
+   c.save()
+   c.fillStyle='#fff4cbdf';c.beginPath();c.arc(77,21,9,0,2*Math.PI);c.fill()
+   const bamboo=[[8,-8,3.2],[18,3,2.6],[93,8,3.2],[86,-3,1.8]]
+   for(const [x,lean,width] of bamboo){
+     c.save();c.translate(x,100);c.rotate(lean*Math.PI/180)
+     c.strokeStyle='#173f3cc4';c.lineWidth=width;c.beginPath();c.moveTo(0,0);c.lineTo(0,-104);c.stroke()
+     for(let y=-16;y>=-92;y-=19){
+       c.fillStyle='#9bd7b9a8';c.fillRect(-width*.63,y,width*1.26,.85)
+       for(const side of [-1,1]){
+         c.fillStyle='#295d50bd';c.beginPath();c.ellipse(side*4.5,y-3,5.1,1.4,-side*.51,0,2*Math.PI);c.fill()
+       }
+     }
+     c.restore()
+   }
+   for(const [x,y] of [[26,18],[16,44],[79,39],[68,10],[88,62],[28,66]]){
+     c.fillStyle='#f6e6a1b0';c.beginPath();c.arc(x,y,.9,0,2*Math.PI);c.fill()
+   }
+   c.restore();return
+ }
  if(background<9)return
  c.save()
  if(background===10){
@@ -205,7 +225,7 @@ function render(){
 }
 async function init(){
  const [images,cry]=await Promise.all([
-   Promise.all(['studio-plush-farm.webp','studio-plush-pets.webp','studio-expanded-pets.webp','studio-cow.webp','studio-zoo-a.webp','studio-zoo-b.webp','studio-zoo-c.webp','studio-zoo-d.webp','studio-zoo-e.webp','studio-zoo-f.webp'].map(loadImage)),
+   Promise.all(['studio-plush-farm.webp','studio-plush-pets.webp','studio-expanded-pets.webp','studio-cow.webp','studio-zoo-a.webp','studio-zoo-b.webp','studio-zoo-c.webp','studio-zoo-d.webp','studio-zoo-e.webp','studio-zoo-f.webp','studio-hedgehog.webp'].map(loadImage)),
    loadImage('pony-cry.webp')
  ])
  sheets.push(...images);ponyCry=cry
