@@ -1,5 +1,5 @@
 /* 誰與爭鋒 V202 Service Worker */
-const CACHE_NAME='mahjong-pwa-V202.1';
+const CACHE_NAME='mahjong-pwa-V202.1-practice-rc1';
 const APP_SHELL=['/','/manifest.webmanifest','/icons/mahjong-animals-180.png','/icons/mahjong-animals-32.png'];
 
 
@@ -29,6 +29,10 @@ self.addEventListener('fetch',event=>{
   if(req.method!=='GET') return;
   const url=new URL(req.url);
   if(url.origin!==self.location.origin) return;
+  // Practice is live-only. Its HTML, scripts and responses must never enter the recorded-games PWA cache.
+  if(url.pathname==='/practice'||url.pathname==='/practice-health'||url.pathname==='/room-practice-entry.js'
+    ||url.pathname.startsWith('/practice-assets/')||url.pathname.startsWith('/practice-api/')) return;
+
 
 
   // HTML / navigation：永遠先拿 Vercel 最新版，離線時才用快取。

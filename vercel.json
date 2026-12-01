@@ -1,6 +1,40 @@
 {
   "headers": [
-    {"source":"/manifest.webmanifest","headers":[{"key":"Content-Type","value":"application/manifest+json"}]},
-    {"source":"/sw.js","headers":[{"key":"Cache-Control","value":"public, max-age=0, must-revalidate"}]}
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/practice",
+      "destination": "https://practice.mahjongbattle.app/practice"
+    },
+    {
+      "source": "/practice-health",
+      "destination": "https://practice.mahjongbattle.app/practice-health"
+    },
+    {
+      "source": "/practice-assets/:path*",
+      "destination": "https://practice.mahjongbattle.app/practice-assets/:path*"
+    },
+    {
+      "source": "/practice-api/:path*",
+      "destination": "https://practice.mahjongbattle.app/practice-api/:path*"
+    }
   ]
 }

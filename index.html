@@ -2708,6 +2708,13 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
   </div>
 
 
+  <div class="card room-protected" id="roomPracticeCard">
+    <div class="toprow"><h2>🀄 手癢就來摸</h2><button id="roomPracticeOpen" type="button" class="secondary">進入練習桌</button></div>
+    <p class="muted">房間會員四人開桌｜無花牌｜練習分不計入正式戰績</p>
+    <p id="roomPracticeStatus" class="muted" role="status" aria-live="polite"></p>
+  </div>
+
+
   <div class="card room-protected room-live-card">
     <div class="toprow"><h2>📡 即時牌局</h2><button id="roomLiveRefreshBtn" type="button" class="secondary" onclick="refreshRoomLiveList()">↻ 重新整理</button></div>
     <div id="roomLiveSession"><div class="muted">正在確認目前是否有進行中的牌局…</div></div>
@@ -15080,5 +15087,6 @@ dialog.app-dialog-backdrop::backdrop{background:transparent}
   #roomDashboard .room-dashboard-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 </style>
+<script src="/room-practice-entry.js" defer></script>
 </body>
 </html>
