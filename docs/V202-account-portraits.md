@@ -12,4 +12,4 @@ Base: V201 production, `24b33624c340402a2223474c050ef0784775d042`. This branch i
 - Actual production upload and cross-account PocketBase read rules were not exercised. No production DB or deployment changes are part of this preview.
 - The browser check renders every animal and its expressions, saves each look in preview, and checks the same account photo URL and unchanged balances on the recorder's score table, spectator live view and spectator projection. Guests and players without a selected avatar retain their names and normal card layout.
 
-- The same six-animal cover is used on the homepage and as the PWA icon.
+- V202.1 removes the homepage cover card so Personal Stats is first. The six-animal image remains the PWA icon and its shareable URL is unchanged.
