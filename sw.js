@@ -1,5 +1,5 @@
 /* 誰與爭鋒 V202 Service Worker */
-const CACHE_NAME='mahjong-pwa-V202.1';
+const CACHE_NAME='mahjong-pwa-V202.2';
 const APP_SHELL=['/','/manifest.webmanifest','/icons/mahjong-animals-180.png','/icons/mahjong-animals-32.png'];
 
 

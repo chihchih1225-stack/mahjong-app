@@ -24,7 +24,7 @@ const peer={id:'player-peer',room:fixtureRoom,display_name:'另位會員',player
 const unselected={id:'player-unselected',room:fixtureRoom,display_name:'尚未選擇',player_type:'member',user:'test-none'}
 const peerAvatar='lookv23070000_sample.png'
 const rows=[{id:'member-own',user:fakeOwn.id,nickname:fakeOwn.name,role:'owner'},
- {id:'member-peer',user:peer.user,nickname:peer.display_name,role:'member',expand:{user:{id:peer.user,avatar:peerAvatar}}},
+ {id:'member-peer',user:peer.user,nickname:peer.display_name,role:'member'},
  {id:'member-none',user:unselected.user,nickname:unselected.display_name,role:'member'}]
 const plist=[own,peer,guest,unselected]
 
@@ -112,6 +112,7 @@ async function run(browser,preview){
     stored=/filename="(lookv2[a-z0-9]{7})\.png"/.exec(body.toString('latin1'))?.[1]+'_sample.png'
     return json({...fakeOwn,avatar:stored})
    }
+   if(pathname==='/api/mahjong/rooms/'+fixtureRoom+'/avatars')return json({items:[{id:peer.user,avatar:peerAvatar}]})
    if(pathname.startsWith('/api/files/users/'))return route.fulfill({status:200,headers:cors,contentType:'image/webp',body:readFileSync('avatar/pony-cry.webp')})
    if(method!=='GET'){blockedUnexpected.push([method,pathname]);return json({},403)}
    const coll=/^\/api\/collections\/([^/]+)\/records/.exec(pathname)?.[1]
@@ -222,14 +223,14 @@ async function run(browser,preview){
    assert.match(html,/尚未選擇/)
    assert.match(html,/300/)
   }
-  // A directory collision or a denied expansion cannot attach a different user's portrait.
-  const ambiguous=await pg.evaluate(({rows,plist,fixtureRoom})=>{
+  // A directory collision or an unavailable portrait read cannot attach a different user's portrait.
+  const ambiguous=await pg.evaluate(({rows,plist,fixtureRoom,peerAvatar})=>{
    const duplicate={...plist[2],display_name:plist[1].display_name}
-   mahjongAvatars.rememberRoom(fixtureRoom,pbAuth.record.id,rows,[...plist,duplicate])
+   mahjongAvatars.rememberRoom(fixtureRoom,pbAuth.record.id,rows,[...plist,duplicate],[{id:plist[1].user,avatar:peerAvatar}])
    const wrongUser=mahjongAvatars.seat(plist[1].display_name,false)
-   mahjongAvatars.rememberRoom(fixtureRoom,pbAuth.record.id,rows.map(row=>({...row,expand:undefined})),plist)
+   mahjongAvatars.rememberRoom(fixtureRoom,pbAuth.record.id,rows,plist,[])
    return [wrongUser,mahjongAvatars.seat(plist[1].display_name,false)]
-  },{rows,plist,fixtureRoom})
+  },{rows,plist,fixtureRoom,peerAvatar})
   assert.deepEqual(ambiguous,['',''])
   assert.deepEqual(blockedUnexpected,[])
   assert.deepEqual(errors,[])

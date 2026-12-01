@@ -12100,20 +12100,25 @@ async function removeRoomMemberById(memberId,name){
 
 
 // V73：房間名單顯示註冊會員的在線狀態；guest 沒有帳號，因此不顯示在線燈號。
+let v202RoomMembersRead=0
 syncCurrentRoomMembers = async function(){
+  const request=++v202RoomMembersRead
+  const roomId=currentRoomId, avatarViewerId=pbAuth?.record?.id
+  const current=()=>request===v202RoomMembersRead&&roomId===currentRoomId&&avatarViewerId===pbAuth?.record?.id
   const wrap=document.getElementById('roomMembers'), count=document.getElementById('roomMemberCount')
   if(!currentRoomId){if(wrap)wrap.innerHTML='<div class="muted">尚未選擇房間</div>';if(count)count.textContent='0 人';return []}
   if(wrap)wrap.innerHTML='<div class="muted">正在讀取房間成員…</div>'
   try{
-    const roomId=currentRoomId, avatarViewerId=pbAuth?.record?.id
     const filter=encodeURIComponent(`room="${roomId}"`)
-    const [memberData,playerData,onlineUserIds]=await Promise.all([
-      pbRequest(`/api/collections/room_members/records?expand=user&fields=id,user,nickname,role,expand.user.id,expand.user.avatar&perPage=200&sort=created&filter=${filter}`),
+    const [memberData,playerData,onlineUserIds,roomPortraits]=await Promise.all([
+      pbRequest(`/api/collections/room_members/records?fields=id,user,nickname,role&perPage=200&sort=created&filter=${filter}`),
       pbRequest(`/api/collections/room_players/records?perPage=200&sort=joined_at&filter=${filter}`),
-      v73LoadOnlineUserIds(roomId)
+      v73LoadOnlineUserIds(roomId),
+      globalThis.mahjongAvatars?.loadRoomPortraits(roomId)
     ])
+    if(!current())return []
     const members=memberData.items||[], players=(playerData.items||[]).filter(p=>p.status!=='removed')
-    globalThis.mahjongAvatars?.rememberRoom(roomId,avatarViewerId,members,players)
+    globalThis.mahjongAvatars?.rememberRoom(roomId,avatarViewerId,members,players,roomPortraits)
     const myMembership=members.find(m=>m.user===pbAuth?.record?.id)
     const viewerIsOwner=myMembership?.role==='owner'
     const rows=[]
@@ -12146,6 +12151,7 @@ syncCurrentRoomMembers = async function(){
     }).join(''):'<div class="muted">這個房間目前還沒有玩家。</div>'
     return rows
   }catch(e){
+    if(!current())return []
     console.error('PocketBase room players/presence sync failed',e)
     if(count)count.textContent='讀取失敗'
     if(wrap)wrap.innerHTML='<div class="muted">房間成員讀取失敗，請重新整理後再試。</div>'

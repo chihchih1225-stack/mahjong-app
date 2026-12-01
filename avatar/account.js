@@ -40,12 +40,26 @@
     const url=userPortrait(accountId())
     button.innerHTML=imageMarkup(url)+(url?'更換頭像':'選擇頭像')
   }
-  function rememberRoom(roomId,viewerId,members,players){
+  async function loadRoomPortraits(roomId){
+    if(!roomId||!accountId()||!pbAuth?.token)return []
+    const abort=new AbortController()
+    const timeout=setTimeout(()=>abort.abort(),4000)
+    try{
+      const data=await pbRequest('/api/mahjong/rooms/'+encodeURIComponent(roomId)+'/avatars',
+        {signal:abort.signal,cache:'no-store'})
+      return Array.isArray(data.items)?data.items:[]
+    }catch{
+      // An unavailable portrait endpoint must not prevent room membership or scoring.
+      return []
+    }finally{ clearTimeout(timeout) }
+  }
+  function rememberRoom(roomId,viewerId,members,players,roomPortraits=[]){
     if(roomId!==currentRoomId||!viewerId||viewerId!==accountId())return
     const portraits=new Map(),usersByName=new Map()
-    for(const member of members){
-      const user=member.expand?.user
-      if(member.user&&user?.id===member.user){
+    const memberIds=new Set(members.map(member=>member.user).filter(Boolean))
+    if(memberIds.has(viewerId)){
+      for(const user of roomPortraits){
+        if(!memberIds.has(user?.id))continue
         const url=avatarURL(user)
         if(url)portraits.set(user.id,url)
       }
@@ -154,7 +168,7 @@
     choose({automatic:true})
   }
   globalThis.mahjongAvatars=Object.freeze({
-    updateProfile,choose,maybePrompt,forget,rememberRoom,rememberLiveSeats,seat,
+    updateProfile,choose,maybePrompt,forget,loadRoomPortraits,rememberRoom,rememberLiveSeats,seat,
     member:id=>imageMarkup(userPortrait(id),'room-avatar-image')
   })
 })()
