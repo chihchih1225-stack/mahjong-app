@@ -261,11 +261,78 @@ function paintBackdrop(c,background){
  }
  c.restore()
 }
-function paintHoodie(c,tile,role){
- const hood=sheets[8],x=-5,w=110,y=role===0?54:56,h=59
+function paintHoodie(c,tile,role,hair){
+ const fittedCollar=role===1&&hair>=6
+ const lift=fittedCollar?1.5:0
+ const hood=sheets[8],x=-5,w=110,y=role===0?54:56-lift,h=59
+ if(fittedCollar){
+   // Fill the recessed collar opening under the neck, not behind the hood silhouette.
+   c.save()
+   c.beginPath();c.ellipse(50,68-lift,20,7,0,0,2*Math.PI)
+   c.fillStyle='#244345';c.fill()
+   c.restore()
+ }
  c.drawImage(hood,x,y,w,h)
- // Keep hair in front of the fitted neckline.
+ // Keep the face and hair in front of the back of the hood.
  c.drawImage(tile,0,0,100,100)
+ if(fittedCollar){
+   // Draw just the original front lip back over the uneven atlas neck edge.
+   c.save();c.beginPath();c.moveTo(30,66.7-lift)
+   c.bezierCurveTo(35,68-lift,37,73.1-lift,50,73.1-lift)
+   c.bezierCurveTo(63,73.1-lift,65,68-lift,70,66.7-lift)
+   c.lineTo(70,79);c.lineTo(30,79);c.closePath();c.clip()
+   c.drawImage(hood,x,y,w,h);c.restore()
+ }
+}
+
+// Align the approved painted cry to each portrait's eyes. Blend the centre
+// of the face, leaving its hairline, outline, original neck and hoodie intact.
+// Positions refer to the framed tile (0–100), not the unframed source atlas.
+const girlCryEyes=[[52.7,38.2],[52.6,38.4],[53.6,40.7],[53.2,38.1],null,
+ [52.9,37.6],[54.4,39.2],[52.5,39.5],[53,38.1]]
+const girlCryFaces=new Map()
+function cryingGirl(tile,hair,skin,hairColor){
+ const key=[hair,skin,hairColor].join('-')
+ if(girlCryFaces.has(key))return girlCryFaces.get(key)
+ const face=document.createElement('canvas');face.width=face.height=256
+ const c=face.getContext('2d')
+ c.drawImage(tile,0,0)
+ const base=c.getImageData(0,0,256,256)
+ const [eyeX,eyeY]=girlCryEyes[hair]
+ c.clearRect(0,0,256,256)
+ c.drawImage(naturalCryTile('girl',skin,0),(eyeX-51.6)*2.56,(eyeY-38.1)*2.56,256,256)
+ const added=c.getImageData(0,0,256,256).data
+ const original=base.data
+ // Match lighting on the nose bridge, outside the tear channels.
+ const rgbOffset=[0,0,0]
+ let count=0
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+   const dx=x/2.56-eyeX,dy=y/2.56-eyeY
+   if(Math.abs(dx+1)<1.8&&Math.abs(dy-5.9)<1.2){
+     const i=(y*256+x)*4
+     for(let k=0;k<3;k++)rgbOffset[k]+=original[i+k]-added[i+k]
+     count++
+   }
+ }
+ const offset=rgbOffset.map(v=>Math.max(-33,Math.min(33,v/count)))
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+   const dx=x/2.56-eyeX,dy=y/2.56-eyeY
+   const i=(y*256+x)*4
+   if(original[i+3]<250||added[i+3]<250)continue
+   const dist=Math.hypot((dx-.3)/16.5,(dy-2.0)/12.8)
+   const eye=clamp((1-dist)*6.7)*clamp((dy+(hair===1?3:8.2))/1.7)
+   const mouth=clamp((1-Math.hypot((dx-2)/10.3,(dy-15.9)/8.3))*3.7)
+   const mix=Math.max(eye,mouth)
+   if(!mix)continue
+   // Do not cover foreground strands, brows aside, on fringe-heavy cuts.
+   const stray=dy<-3.5&&Math.abs(dx)>8?clamp((original[i]+original[i+1]-122)/110):1
+   const light=clamp((added[i]+added[i+1]+added[i+2]-105)/130)
+   for(let k=0;k<3;k++)original[i+k]+=(added[i+k]+offset[k]*light-original[i+k])*mix*stray
+ }
+ c.putImageData(base,0,0)
+ if(girlCryFaces.size>=24)girlCryFaces.delete(girlCryFaces.keys().next().value)
+ girlCryFaces.set(key,face)
+ return face
 }
 function naturalCryTile(key,skin,hairColor){
  const cacheKey=[key,skin,hairColor].join('-')
@@ -281,7 +348,9 @@ function naturalCryTile(key,skin,hairColor){
  })
  for(let i=0;i<d.length;i+=4){
    const r=d[i],g=d[i+1],b=d[i+2],x=(i/4)%360,y=Math.floor(i/1440)
-   const bg=clamp(Math.min((b-r-8)/18,(b-g-15)/22,(b-165)/48,(r-125)/64))
+   const bg=key==='girl'
+     ?clamp(Math.min((b-r-4)/13,(b-g-10)/18,(b-194)/38,(r-132)/58))
+     :clamp(Math.min((b-r-8)/18,(b-g-15)/22,(b-165)/48,(r-125)/64))
    if(bg>.96){d[i+3]=0;continue}
    if(bg>0){
      for(let ch=0;ch<3;ch++)d[i+ch]=(d[i+ch]-samples[ch]*bg)/(1-bg)
@@ -327,12 +396,13 @@ function paint(canvas,state){
    return
  }
  paintBackdrop(c,background)
- const tile=portraitTile(role,role<2?hair:0,expression,role<2?skin:0,role<2?hairColor:0)
+ let tile=portraitTile(role,role<2?hair:0,expression,role<2?skin:0,role<2?hairColor:0)
+ if(role===0&&expression===7)tile=cryingGirl(tile,hair,skin,hairColor)
  if(role>=2){
    const {size,y}=animalCrops[role-2],x=(100-size)/2
    c.drawImage(tile,x,y,size,size)
  }else{
-   paintHoodie(c,tile,role)
+   paintHoodie(c,tile,role,hair)
  }
  if(expression>=6)paintExtremeExpression(c,expression,role,hair)
 }
@@ -342,7 +412,7 @@ function render(){
  document.querySelectorAll('.studio canvas').forEach(el=>paint(el,look))
  tabs.querySelectorAll('button').forEach(el=>{const i=Number(el.dataset.slot);el.hidden=look[0]>=2&&[1,5,6].includes(i);el.setAttribute('aria-pressed',String(i===active))})
  picks.replaceChildren()
- const options=active===1?haircuts[look[0]]:active===2&&!cryKey(look[0],look[1])?
+ const options=active===1?haircuts[look[0]]:active===2&&look[0]!==0&&!cryKey(look[0],look[1])?
    labels[2].map((text,i)=>i===7?'委屈臉':text):labels[active]
  options.forEach((name,i)=>{
    const button=document.createElement('button'),thumb=document.createElement('canvas'),option=[...look]

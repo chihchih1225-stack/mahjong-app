@@ -41,6 +41,38 @@ async function verifyHairOptions(pg,frame,writes,close){
    return failures
   })
   assert.deepEqual(missing,[])
+  const expressionCheck=await frame.locator('.portrait').evaluate(()=>{
+   const failures=[]
+   for(const hair of [0,1,2,3,5,6,7,8])for(const [skin,color] of [[0,0],[7,1]]){
+    const base=portraitTile(0,hair,7,skin,color)
+    const cry=cryingGirl(base,hair,skin,color)
+    const data=canvas=>canvas.getContext('2d').getImageData(0,0,256,256).data
+    const a=data(base),b=data(cry)
+    let eyeChanges=0,mouthChanges=0
+    for(let i=0;i<a.length;i+=4){
+     if(a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3])continue
+     const y=i/1024
+     if(y<70||y>168||a[i+3]!==b[i+3]){failures.push({hair,skin,y});break}
+     if(y<115)eyeChanges++
+     if(y>=119)mouthChanges++
+    }
+    if(eyeChanges<400||mouthChanges<300)failures.push({hair,skin,eyeChanges,mouthChanges})
+   }
+   for(let hair=6;hair<9;hair++)for(let expr=0;expr<9;expr++){
+    const tile=portraitTile(1,hair,expr,0,0)
+    const output=[0,hair].map(style=>{
+     const canvas=document.createElement('canvas')
+     canvas.width=canvas.height=256
+     const c=canvas.getContext('2d')
+     c.scale(2.56,2.56);paintHoodie(c,tile,1,style)
+     return c.getImageData(0,0,256,256).data
+    })
+    if(!output[0].subarray(0,135*1024).every((v,i)=>v===output[1][i]))failures.push({hair,expr,faceChanged:true})
+    if(!output[0].subarray(170*1024,194*1024).some((v,i)=>v!==output[1][170*1024+i]))failures.push({hair,expr,collarUnchanged:true})
+   }
+   return failures
+  })
+  assert.deepEqual(expressionCheck,[])
   const distinct=new Set()
   for(let role=0;role<2;role++)for(let hair=0;hair<9;hair++){
    await frame.locator('[data-slot="0"]').click()
@@ -50,6 +82,10 @@ async function verifyHairOptions(pg,frame,writes,close){
    await frame.locator('[data-slot="1"]').click()
    assert.equal(await options.count(),9)
    await options.nth(hair).click()
+   if(role===0){
+    await frame.locator('[data-slot="2"]').click()
+    await frame.getByRole('button',{name:'嚎啕大哭',exact:true}).click()
+   }
    const portrait=await frame.locator('.portrait').evaluate(canvas=>{
     const rgba=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data
     const identical=(a,b)=>a.every((v,i)=>v===b[i])
@@ -78,7 +114,7 @@ async function verifyHairOptions(pg,frame,writes,close){
    assert.equal(writes.length,0)
    await pg.locator('#profileAvatarButton').click()
    await options.first().waitFor()
-   assert.match(await pg.locator('.account-avatar-dialog iframe').getAttribute('src'),new RegExp('look='+role+'-'+hair+'-0-0-0-0-0'))
+   assert.match(await pg.locator('.account-avatar-dialog iframe').getAttribute('src'),new RegExp('look='+role+'-'+hair+'-'+(role===0?7:0)+'-0-0-0-0'))
   }
   assert.equal(distinct.size,18)
 }
