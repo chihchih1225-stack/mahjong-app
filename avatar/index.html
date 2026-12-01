@@ -10,7 +10,7 @@
 <script src="./look.js"></script>
 <script>
 const categories=[[0,'角色'],[1,'髮型'],[2,'表情'],[4,'背景'],[5,'膚色'],[6,'髮色']]
-const haircuts=[['側分短髮','齊瀏海','丸子頭','波浪長髮','長直髮','雙麻花辮','高馬尾','法式鮑伯','半綁長髮'],['俐落平頭','中分短髮','自然捲','油頭','鳳梨沖天頭','香菇頭','層次狼尾','後梳油頭','極短寸頭']]
+const haircuts=[['側分短髮','齊瀏海','丸子頭','波浪長髮','長直髮','雙麻花辮','高馬尾','精靈短髮','半綁長髮'],['俐落平頭','中分短髮','自然捲','油頭','鳳梨沖天頭','香菇頭','層次狼尾','武士髮髻','極短寸頭']]
 const labels=[['女生','男生','小豬','小馬','公雞','橘貓','柴犬','垂耳兔','水豚','小熊貓','熊貓','企鵝','乳牛'],null,['微笑','瞇眼笑','眨眼','厭世臉','不服氣','撲克臉','超開心','嚎啕大哭','超生氣'],null,['薰衣草','薄荷綠','奶油白','蜜桃粉','晴空藍','杏仁奶茶','玉石青','晚霞橘','午夜藍','彩紙派對','莓果格紋','海鹽泡泡','星光夜空','麻將樂園'],['白皙','小麥','古銅','暖象牙','蜜桃','蜂蜜','焦糖','深棕','深可可'],['自然棕','柔黑','栗紅','奶茶金','霧紫','灰棕','銀灰','莓果粉','霧藍']]
 const backdrops=[
  ['#f1e6ff','#cfb6ec'],['#ecfff6','#a9d9c5'],['#fffdf4','#eedcb0'],
@@ -57,11 +57,12 @@ function portraitTile(role,hair,expression,skin,hairColor){
  const animal=role>=2
  const addedHair=role===0&&hair>=7?hair-7:role===1&&hair>=6?hair-4:-1
  const extraRow=role===0&&hair>=4?hair-4:role===1&&hair>=4?hair-1:-1
- const atlas=role===12?7:role>=9?6:addedHair>=0?5:extraRow>=0?4:role<2?role:role<5?2:3
+ const atlas=role<2&&hair===7?9+role:role===12?7:role>=9?6:addedHair>=0?5:extraRow>=0?4:role<2?role:role<5?2:3
  const sheet=sheets[atlas]
- const row=atlas===7?Math.floor(baseExpression/3):atlas===6?role-9:addedHair>=0?addedHair:extraRow>=0?extraRow:animal?(role<5?role-2:role-5):hair
- const col=atlas===7?baseExpression%3:baseExpression
- const c=tile.getContext('2d'),w=sheet.width/(atlas===7?3:6),h=sheet.height/[4,4,3,4,5,5,3,2][atlas]
+ const matrix=atlas===7||atlas>=9
+ const row=matrix?Math.floor(baseExpression/3):atlas===6?role-9:addedHair>=0?addedHair:extraRow>=0?extraRow:animal?(role<5?role-2:role-5):hair
+ const col=matrix?baseExpression%3:baseExpression
+ const c=tile.getContext('2d'),w=sheet.width/(matrix?3:6),h=sheet.height/(matrix?2:[4,4,3,4,5,5,3][atlas])
  // Inset source rectangles to prevent neighboring hair or garments bleeding through at tile edges.
  c.drawImage(sheet,col*w+1,row*h+1,w-2,h-2,0,0,256,256)
  const pixels=c.getImageData(0,0,256,256),d=pixels.data
@@ -102,6 +103,15 @@ function portraitTile(role,hair,expression,skin,hairColor){
      }else d[i+3]=0
    }
    if(garment>0)d[i+3]*=1-garment
+   if(!animal&&y>=165){
+     // The sheet has pale teal/lilac pixels at the old sweater seam and
+     // between the neck and loose strands. Those are matte, not skin or hair.
+     // Work from source colours before the skin/hair colour adjustments.
+     const x=(i/4)%256
+     const neckZone=clamp((75-Math.abs(x-132))/30)*clamp((y-165)/21)
+     const warm=clamp(Math.min((r-g-2)/12,(r-b-3)/20))
+     d[i+3]*=1-neckZone*(1-warm)
+   }
  }
  // Feather one pixel inward to clear the remaining lavender on the silhouette.
  const opacity=Uint8Array.from({length:256*256},(_,i)=>d[i*4+3])
@@ -261,27 +271,59 @@ function paintBackdrop(c,background){
  }
  c.restore()
 }
-function paintHoodie(c,tile,role,hair){
- const fittedCollar=role===1&&hair>=6
- const lift=fittedCollar?1.5:0
- const hood=sheets[8],x=-5,w=110,y=role===0?54:56-lift,h=59
- if(fittedCollar){
-   // Fill the recessed collar opening under the neck, not behind the hood silhouette.
-   c.save()
-   c.beginPath();c.ellipse(50,68-lift,20,7,0,0,2*Math.PI)
-   c.fillStyle='#244345';c.fill()
-   c.restore()
+// Lower the back of the women's hood without lowering the front collar.
+// This keeps the hood rim out of the gap between the jaw and the ponytail.
+let loweredHood=null
+function lowBackHood(){
+ if(loweredHood)return loweredHood
+ const hood=sheets[8],w=hood.width,h=hood.height
+ const result=document.createElement('canvas');result.width=w;result.height=h
+ const c=result.getContext('2d'),split=Math.round(h*.32)
+ const inset=Math.round(h*.16)
+ c.drawImage(hood,0,0,w,split,0,inset,w,split-inset)
+ c.drawImage(hood,0,split,w,h-split,0,split,w,h-split)
+ return loweredHood=result
+}
+const frontHairTiles=new WeakMap()
+function collarHairTile(tile,untinted,hair){
+ if(frontHairTiles.has(tile))return frontHairTiles.get(tile)
+ const result=document.createElement('canvas');result.width=result.height=256
+ const ctx=result.getContext('2d')
+ ctx.drawImage(tile,0,0)
+ const pixels=ctx.getImageData(0,0,256,256),d=pixels.data
+ const reference=untinted.getContext('2d').getImageData(0,0,256,256).data
+ // Preserve only hair over the front rim, without bringing back skin seams.
+ for(let i=0;i<d.length;i+=4){
+   const x=i/4%256/2.56,y=Math.floor(i/1024)/2.56
+   const r=reference[i],g=reference[i+1],b=reference[i+2]
+   const strand=clamp((180-(.30*r+.59*g+.11*b))/36)*clamp((r-b-6)/18)
+   const side=hair===6?clamp((45-x)/3):clamp((Math.abs(x-51)-9)/4)
+   d[i+3]*=strand*side*clamp((y-56)/4)
+ }
+ ctx.putImageData(pixels,0,0)
+ frontHairTiles.set(tile,result)
+ return result
+}
+function paintHoodie(c,tile,role,hair,untinted=tile){
+ const female=role===0
+ const fittedCollar=female||hair>=6
+ const lift=female?([2,6,7].includes(hair)?3.4:1.8):hair===7?2.6:fittedCollar?1.5:0
+ const hood=female?lowBackHood():sheets[8],x=-5,w=110,y=(female?54:56)-lift,h=59
+ const offset=y-56
+ if(fittedCollar&&!female){
+   c.save();c.beginPath();c.ellipse(50,68+offset,20,7,0,0,2*Math.PI)
+   c.fillStyle='#244345';c.fill();c.restore()
  }
  c.drawImage(hood,x,y,w,h)
- // Keep the face and hair in front of the back of the hood.
  c.drawImage(tile,0,0,100,100)
  if(fittedCollar){
-   // Draw just the original front lip back over the uneven atlas neck edge.
-   c.save();c.beginPath();c.moveTo(30,66.7-lift)
-   c.bezierCurveTo(35,68-lift,37,73.1-lift,50,73.1-lift)
-   c.bezierCurveTo(63,73.1-lift,65,68-lift,70,66.7-lift)
-   c.lineTo(70,79);c.lineTo(30,79);c.closePath();c.clip()
-   c.drawImage(hood,x,y,w,h);c.restore()
+   c.save();c.beginPath();c.moveTo(female?25:30,66.7+offset)
+   c.bezierCurveTo(female?33:35,68+offset,37,73.1+offset,50,73.1+offset)
+   c.bezierCurveTo(63,73.1+offset,female?68:65,68+offset,female?76:70,66.7+offset)
+   c.lineTo(female?76:70,79);c.lineTo(female?25:30,79);c.closePath();c.clip()
+   c.drawImage(hood,x,y,w,h)
+   if(female)c.drawImage(collarHairTile(tile,untinted,hair),0,0,100,100)
+   c.restore()
  }
 }
 
@@ -289,7 +331,7 @@ function paintHoodie(c,tile,role,hair){
 // of the face, leaving its hairline, outline, original neck and hoodie intact.
 // Positions refer to the framed tile (0–100), not the unframed source atlas.
 const girlCryEyes=[[52.7,38.2],[52.6,38.4],[53.6,40.7],[53.2,38.1],null,
- [52.9,37.6],[54.4,39.2],[52.5,39.5],[53,38.1]]
+ [52.9,37.6],[54.4,39.2],[50.6,36.8],[53,38.1]]
 const girlCryFaces=new Map()
 function cryingGirl(tile,hair,skin,hairColor){
  const key=[hair,skin,hairColor].join('-')
@@ -402,7 +444,8 @@ function paint(canvas,state){
    const {size,y}=animalCrops[role-2],x=(100-size)/2
    c.drawImage(tile,x,y,size,size)
  }else{
-   paintHoodie(c,tile,role,hair)
+   const untinted=role===0?portraitTile(role,hair,expression,0,0):tile
+   paintHoodie(c,tile,role,hair,untinted)
  }
  if(expression>=6)paintExtremeExpression(c,expression,role,hair)
 }
@@ -424,7 +467,7 @@ function render(){
 }
 async function init(){
  const [images,redrawn]=await Promise.all([
-   Promise.all(['studio-girl.webp','studio-boy.webp','studio-plush-farm.webp','studio-plush-pets.webp','studio-extra.webp','studio-hair-stylized.webp','studio-expanded-pets.webp','studio-cow.webp','studio-hoodie.webp'].map(loadImage)),
+   Promise.all(['studio-girl.webp','studio-boy.webp','studio-plush-farm.webp','studio-plush-pets.webp','studio-extra.webp','studio-hair-stylized.webp','studio-expanded-pets.webp','studio-cow.webp','studio-hoodie.webp','studio-pixie.webp','studio-topknot.webp'].map(loadImage)),
    Promise.all(['boy','girl','pony'].map(async key=>[key,await loadImage(key+'-cry.webp')]))
  ])
  sheets.push(...images)

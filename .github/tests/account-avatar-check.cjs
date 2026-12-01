@@ -73,6 +73,24 @@ async function verifyHairOptions(pg,frame,writes,close){
    return failures
   })
   assert.deepEqual(expressionCheck,[])
+  const visualProbes=await frame.locator('.portrait').evaluate(()=>{
+   const silhouette=(role,hair)=>{
+    const tile=portraitTile(role,hair,0,0,0)
+    return tile.getContext('2d').getImageData(0,0,256,126).data
+   }
+   const separation=[0,1].map(role=>{
+    const old= silhouette(role,role===0?0:3), replacement=silhouette(role,7)
+    let changed=0
+    for(let i=3;i<old.length;i+=4)if((old[i]>128)!==(replacement[i]>128))changed++
+    return changed
+   })
+   const hood=lowBackHood()
+   // The compressed rear rim stays out of the chin/loose-hair gap.
+   const rear=hood.getContext('2d').getImageData(0,0,hood.width,Math.floor(hood.height*.16)).data
+   return {separation,clearBack:rear.every(v=>v===0)}
+  })
+  assert.equal(visualProbes.clearBack,true)
+  assert(visualProbes.separation.every(count=>count>1300),'replacement hairstyles need distinct silhouettes')
   const distinct=new Set()
   for(let role=0;role<2;role++)for(let hair=0;hair<9;hair++){
    await frame.locator('[data-slot="0"]').click()
@@ -81,6 +99,10 @@ async function verifyHairOptions(pg,frame,writes,close){
    await options.first().click()
    await frame.locator('[data-slot="1"]').click()
    assert.equal(await options.count(),9)
+   if(hair===7){
+    assert.equal((await options.nth(7).textContent()).trim(),role===0?'精靈短髮':'武士髮髻')
+    assert.equal(await frame.getByRole('button',{name:role===0?'法式鮑伯':'後梳油頭',exact:true}).count(),0)
+   }
    await options.nth(hair).click()
    if(role===0){
     await frame.locator('[data-slot="2"]').click()
