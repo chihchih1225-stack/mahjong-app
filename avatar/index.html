@@ -271,60 +271,38 @@ function paintBackdrop(c,background){
  }
  c.restore()
 }
-// Lower the back of the women's hood without lowering the front collar.
-// This keeps the hood rim out of the gap between the jaw and the ponytail.
-let loweredHood=null
-function lowBackHood(){
- if(loweredHood)return loweredHood
- const hood=sheets[8],w=hood.width,h=hood.height
- const result=document.createElement('canvas');result.width=w;result.height=h
- const c=result.getContext('2d'),split=Math.round(h*.32)
- const inset=Math.round(h*.16)
- c.drawImage(hood,0,0,w,split,0,inset,w,split-inset)
- c.drawImage(hood,0,split,w,h-split,0,split,w,h-split)
- return loweredHood=result
-}
-const frontHairTiles=new WeakMap()
-function collarHairTile(tile,untinted,hair){
- if(frontHairTiles.has(tile))return frontHairTiles.get(tile)
- const result=document.createElement('canvas');result.width=result.height=256
- const ctx=result.getContext('2d')
- ctx.drawImage(tile,0,0)
- const pixels=ctx.getImageData(0,0,256,256),d=pixels.data
- const reference=untinted.getContext('2d').getImageData(0,0,256,256).data
- // Preserve only hair over the front rim, without bringing back skin seams.
- for(let i=0;i<d.length;i+=4){
-   const x=i/4%256/2.56,y=Math.floor(i/1024)/2.56
-   const r=reference[i],g=reference[i+1],b=reference[i+2]
-   const strand=clamp((180-(.30*r+.59*g+.11*b))/36)*clamp((r-b-6)/18)
-   const side=hair===6?clamp((45-x)/3):clamp((Math.abs(x-51)-9)/4)
-   d[i+3]*=strand*side*clamp((y-56)/4)
+// Full-face/neck plates were authored at slightly different heights. These
+// are the front seam anchors, measured on the framed 256px tiles. Each stays
+// fixed across expressions and colours, and above the old shirt boundary.
+const collarRows=[
+ [171,171,172,171,170,169,169,162,173],
+ [172,172,172,172,172,172,178,163,178]
+]
+function paintHoodie(c,tile,role,hair){
+ const hem=collarRows[role][hair]/2.56
+ const h=58.25,x=-5,w=110
+ const hood=sheets[8],split=120,upper=h*split/hood.height
+ const collarDepth=.57
+ const y=hem-10.7*collarDepth,join=y+upper*collarDepth
+ const fabric=()=>{
+   c.drawImage(hood,0,0,hood.width,split,x,y,w,upper*collarDepth+.14)
+   c.drawImage(hood,0,split,hood.width,hood.height-split,x,join,w,h-upper)
  }
- ctx.putImageData(pixels,0,0)
- frontHairTiles.set(tile,result)
- return result
-}
-function paintHoodie(c,tile,role,hair,untinted=tile){
- const female=role===0
- const fittedCollar=female||hair>=6
- const lift=female?([2,6,7].includes(hair)?3.4:1.8):hair===7?2.6:fittedCollar?1.5:0
- const hood=female?lowBackHood():sheets[8],x=-5,w=110,y=(female?54:56)-lift,h=59
- const offset=y-56
- if(fittedCollar&&!female){
-   c.save();c.beginPath();c.ellipse(50,68+offset,20,7,0,0,2*Math.PI)
-   c.fillStyle='#244345';c.fill();c.restore()
- }
- c.drawImage(hood,x,y,w,h)
+ fabric()
  c.drawImage(tile,0,0,100,100)
- if(fittedCollar){
-   c.save();c.beginPath();c.moveTo(female?25:30,66.7+offset)
-   c.bezierCurveTo(female?33:35,68+offset,37,73.1+offset,50,73.1+offset)
-   c.bezierCurveTo(63,73.1+offset,female?68:65,68+offset,female?76:70,66.7+offset)
-   c.lineTo(female?76:70,79);c.lineTo(female?25:30,79);c.closePath();c.clip()
-   c.drawImage(hood,x,y,w,h)
-   if(female)c.drawImage(collarHairTile(tile,untinted,hair),0,0,100,100)
-   c.restore()
- }
+ // The front fabric covers only the neck overlap. The hair to either side
+ // is kept outside the overlap window so it stays in front of the hoodie.
+ const neckLeft=role===0?(hair===6?43:hair===5||hair===8?40:34):32
+ const neckRight=role===0?(hair===8?67:hair===5?65.6:hair===7?69:hair===4?67:74):76
+ c.save();c.beginPath();c.rect(neckLeft,0,neckRight-neckLeft,87);c.clip()
+ c.beginPath()
+ c.moveTo(24,hem-5.5)
+ c.lineTo(37,hem-5.5)
+ c.bezierCurveTo(39,hem-3.1,43,hem-1.4,50,hem)
+ c.bezierCurveTo(56,hem-1.25,61,hem-3.25,63,hem-5.5)
+ c.lineTo(77,hem-5.5);c.lineTo(77,87);c.lineTo(24,87);c.closePath();c.clip()
+ fabric()
+ c.restore()
 }
 
 // Align the approved painted cry to each portrait's eyes. Blend the centre
@@ -444,8 +422,7 @@ function paint(canvas,state){
    const {size,y}=animalCrops[role-2],x=(100-size)/2
    c.drawImage(tile,x,y,size,size)
  }else{
-   const untinted=role===0?portraitTile(role,hair,expression,0,0):tile
-   paintHoodie(c,tile,role,hair,untinted)
+   paintHoodie(c,tile,role,hair)
  }
  if(expression>=6)paintExtremeExpression(c,expression,role,hair)
 }
@@ -467,7 +444,7 @@ function render(){
 }
 async function init(){
  const [images,redrawn]=await Promise.all([
-   Promise.all(['studio-girl.webp','studio-boy.webp','studio-plush-farm.webp','studio-plush-pets.webp','studio-extra.webp','studio-hair-stylized.webp','studio-expanded-pets.webp','studio-cow.webp','studio-hoodie.webp','studio-pixie.webp','studio-topknot.webp'].map(loadImage)),
+   Promise.all(['studio-girl.webp','studio-boy.webp','studio-plush-farm.webp','studio-plush-pets.webp','studio-extra.webp','studio-hair-stylized.webp','studio-expanded-pets.webp','studio-cow.webp','studio-hoodie-fitted.webp','studio-pixie.webp','studio-topknot.webp'].map(loadImage)),
    Promise.all(['boy','girl','pony'].map(async key=>[key,await loadImage(key+'-cry.webp')]))
  ])
  sheets.push(...images)

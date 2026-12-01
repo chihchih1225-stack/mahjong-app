@@ -58,17 +58,25 @@ async function verifyHairOptions(pg,frame,writes,close){
     }
     if(eyeChanges<400||mouthChanges<300)failures.push({hair,skin,eyeChanges,mouthChanges})
    }
-   for(let hair=6;hair<9;hair++)for(let expr=0;expr<9;expr++){
-    const tile=portraitTile(1,hair,expr,0,0)
-    const output=[0,hair].map(style=>{
-     const canvas=document.createElement('canvas')
-     canvas.width=canvas.height=256
-     const c=canvas.getContext('2d')
-     c.scale(2.56,2.56);paintHoodie(c,tile,1,style)
-     return c.getImageData(0,0,256,256).data
-    })
-    if(!output[0].subarray(0,135*1024).every((v,i)=>v===output[1][i]))failures.push({hair,expr,faceChanged:true})
-    if(!output[0].subarray(170*1024,194*1024).some((v,i)=>v!==output[1][170*1024+i]))failures.push({hair,expr,collarUnchanged:true})
+   // Verify both sides of the join using the unbacked compositor. A
+   // background colour would hide an actual hole in the neck or collar.
+   for(let role=0;role<2;role++)for(let hair=0;hair<9;hair++)for(let expr=0;expr<9;expr++)for(const skin of [0,6]){
+    const tile=portraitTile(role,hair,expr,skin,0)
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=256
+    const c=canvas.getContext('2d');c.scale(2.56,2.56);paintHoodie(c,tile,role,hair)
+    const seam=collarRows[role][hair]
+    const skinAbove=c.getImageData(123,seam-6,10,3).data
+    const fabricBelow=c.getImageData(123,seam+6,10,4).data
+    const solid=buffer=>buffer.every((v,i)=>i%4!==3||v>245)
+    const counts=(buffer,isMatch)=>{
+     let count=0
+     for(let i=0;i<buffer.length;i+=4)if(isMatch(buffer[i],buffer[i+1],buffer[i+2]))count++
+     return count
+    }
+    if(!solid(skinAbove)||!solid(fabricBelow))failures.push({role,hair,expr,skin,neckGap:true})
+    if(counts(skinAbove,(r,g,b)=>r>g+7&&r>b+10)<24)failures.push({role,hair,expr,skin,skinMissing:true})
+    if(counts(fabricBelow,(r,g,b)=>g>r+7&&b>r+7)<36)failures.push({role,hair,expr,skin,fabricMissing:true})
    }
    return failures
   })
@@ -84,12 +92,8 @@ async function verifyHairOptions(pg,frame,writes,close){
     for(let i=3;i<old.length;i+=4)if((old[i]>128)!==(replacement[i]>128))changed++
     return changed
    })
-   const hood=lowBackHood()
-   // The compressed rear rim stays out of the chin/loose-hair gap.
-   const rear=hood.getContext('2d').getImageData(0,0,hood.width,Math.floor(hood.height*.16)).data
-   return {separation,clearBack:rear.every(v=>v===0)}
+   return {separation}
   })
-  assert.equal(visualProbes.clearBack,true)
   assert(visualProbes.separation.every(count=>count>1300),'replacement hairstyles need distinct silhouettes')
   const distinct=new Set()
   for(let role=0;role<2;role++)for(let hair=0;hair<9;hair++){
