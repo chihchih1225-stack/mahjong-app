@@ -3,7 +3,7 @@ const SITE='https://mahjongbattle.app';
 const UPSTREAM='https://practice.mahjongbattle.app';
 const ROOM='i2bsu1nrsyxbmmn';
 const ACTIONS=new Set([
- 'access','join','ready','match/ready','snapshot','action','sync','leave','heartbeat',
+ 'access','join','ready','match/ready','snapshot','action','sync','bots','leave','heartbeat',
  'abort/propose','abort/vote','abort/reset','settlement/propose','settlement/vote',
  'settlement/apply','draw/propose','draw/vote','draw/apply',
 ]);

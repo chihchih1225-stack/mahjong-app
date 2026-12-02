@@ -66,12 +66,60 @@ body.playing{padding:0;overflow:hidden;background:#201923;color:var(--cream)}
 #joinPanel input,#joinPanel button{width:100%;min-height:44px}
 #joinPanel button:disabled{opacity:.65}
 #notice:empty{display:none}
+
+/* The waiting room is its own screen. In-game styles and controls stay scoped to the game. */
+body:not(.playing){background:radial-gradient(ellipse at 88% 0,#e9e1f5 0,transparent 55%),linear-gradient(165deg,#f7f2f9,#f3eff6 67%,#f8f3ee);color:#30283b;padding:max(14px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));min-height:100vh;min-height:100dvh}
+body:not(.playing) .wrap{max-width:460px}
+#masthead{padding:0;text-align:left;display:flex;align-items:center;gap:13px;margin:16px 3px 17px}
+#masthead h1{font-size:clamp(25px,7vw,33px);letter-spacing:.06em;font-weight:900;margin:2px 0 0;line-height:1.22}
+.lobby-brand-text{min-width:0}.lobby-eyebrow{color:#695878;font-weight:800;font-size:11px;letter-spacing:.11em}
+.lobby-logo{display:grid;place-items:center;flex:none;width:44px;height:51px;border-radius:10px;background:linear-gradient(150deg,#fffdf4,#faedcc);box-shadow:0 3px 0 #d2b98e,0 6px 12px #57315726;border:1px solid #e8cf9d;color:#9e344b;font-size:28px;font-weight:950}
+.practice-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.practice-nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;padding:0 8px 0 3px;font-size:13px;color:#58466b}
+.practice-nav a span{font-size:22px;font-weight:500;margin-right:6px;line-height:1}
+.lobby-label,.lobby-population{display:inline-flex;align-items:center;gap:6px;flex:none;border-radius:999px;background:#efe7f6;border:1px solid #dfd1eb;padding:6px 10px;color:#574368;font-size:12px;font-weight:800}
+.lobby-label::before{content:"";width:7px;height:7px;border-radius:50%;background:#397f6c}
+.playing .practice-nav{display:none} .playing #masthead{display:none}
+body:not(.playing) #notice:not(.error){position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+body:not(.playing) #notice.error{background:#fff2f4;border:1px solid #f0c9d3;border-radius:13px;padding:10px 12px;margin:0 0 10px;font-size:14px}
+#joinPanel,#lobby{background:#fffcff;border:1px solid #eee4f0;border-radius:24px;padding:15px;margin:0 0 11px;box-shadow:0 8px 26px #4f365116}
+#joinPanel h2{font-size:20px;margin:0 0 9px}#joinPanel p{margin:5px 0;font-size:14px}#joinPanel .row{margin-top:15px}#joinPanel input{border-color:#d9cce5;font-size:16px}
+.lobby-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+.lobby-heading h2{font-size:20px;letter-spacing:.03em;margin:0}.lobby-room-name{display:block;margin:0 0 3px;color:#6d5c78;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.lobby-population{background:#e9f2ed;border-color:#d8e9df;color:#255e4e;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lobby-felt{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:4px 3px;align-items:center;padding:9px;border-radius:21px;min-height:268px;min-height:clamp(252px,67vw,284px);background:radial-gradient(ellipse at 44% 30%,#337460,#1c493e 90%);border:3px solid #d6b485;box-shadow:inset 0 0 0 1px #ffedd95c,inset 0 5px 18px #15382b45;color:#fff6df;overflow:hidden}
+.lobby-felt::before{content:"";position:absolute;z-index:-1;inset:18px;border:1px dashed #efdeb366;border-radius:23px;pointer-events:none}
+.lobby-position{display:grid;justify-items:center;align-content:center;gap:2px;min-width:0;min-height:72px;padding:5px 2px;text-align:center;background:#0e352b85;border:1px solid #e6d7ac47;border-radius:13px;color:#f5ecd8}
+.lobby-position.lb-top{grid-area:1/2}.lobby-position.lb-left{grid-area:2/1}.lobby-position.lb-right{grid-area:2/3}.lobby-position.lb-bottom{grid-area:3/2}
+.lobby-position.occupied{color:#37293d;background:#fff4df;border-color:#eed5a5;box-shadow:0 2px 0 #8b693d88}
+.lobby-position.mine{outline:2px solid #ffda8f;outline-offset:1px}.lobby-position.is-ready{background:#e3f3e8;color:#25594b;border-color:#a6d2ba}
+.lobby-portrait{position:relative;display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#ffffff20;border:1px solid #ffffff34;font-weight:850;font-size:13px;overflow:hidden}
+.occupied .lobby-portrait{background:#eae1f3;color:#5e4672;border-color:#d3c2e3}.lobby-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lobby-player-name{max-width:100%;font-size:13px;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lobby-player-status{font-size:10px;line-height:1.15;white-space:nowrap;font-weight:750}
+.lobby-center{grid-area:2/2;display:grid;justify-items:center;gap:6px;text-align:center;color:#fff1d5;pointer-events:none}
+.lobby-center strong{font-size:11px;font-weight:750;line-height:1.15;white-space:nowrap}
+.lobby-minitiles{display:flex;gap:3px}.lobby-minitiles i{display:grid;place-items:center;width:18px;height:23px;background:linear-gradient(#fff8e6,#ecd4a5);box-shadow:0 2px 0 #a98756;border:1px solid #ffedc8;border-radius:4px;color:#895136;font-style:normal;font-size:11px;font-weight:900}
+.lobby-minitiles i:nth-child(2){color:#1f654d;transform:translateY(-2px)}.lobby-minitiles i:nth-child(3){color:#9f304c}
+.lobby-info{margin:13px 0 10px;font-size:13px;font-weight:650;line-height:1.5;color:#554762;text-align:center;min-height:20px}
+#joinPanel .primary,#lobby .primary{border:0;background:linear-gradient(110deg,#624580,#775c92);color:#fff;border-radius:13px;min-height:48px;font-size:16px;font-weight:850;letter-spacing:.04em;width:100%}
+#lobby #computerFill{width:100%;min-height:44px;margin-top:7px;border-radius:13px;border:1px solid #d5c5e4;background:#f4edf8;color:#593c70;font-size:14px;font-weight:800}
+.lobby-position.computer .lobby-portrait{background:#f2e2b9;color:#634115;border-color:#dbc48d}
+#lobby .primary.is-ready{color:#225847;background:#e6f3ec;border:1px solid #b8ddca}
+.lobby-actions{display:flex;align-items:flex-start;justify-content:space-between;gap:4px;margin-top:6px}
+#leave,.lobby-settings>summary{min-height:44px;padding:0 7px;border:0;background:none;color:#65596f;font-size:13px;display:flex;align-items:center;font-weight:750;list-style:none}
+.lobby-settings>summary::-webkit-details-marker{display:none}.lobby-settings[open]>summary{color:#462d60}
+.lobby-settings{position:relative}.lobby-settings:not([open]) #lobbyTools{display:none}
+#lobbyTools{position:absolute;right:0;top:100%;z-index:3;display:grid;min-width:min(222px,62vw);gap:5px;padding:6px;background:#fff;border:1px solid #e3d6e9;border-radius:13px;box-shadow:0 6px 20px #3d254433}
+#lobbyTools button{border:0;min-height:42px;background:#f7f1fa;color:#4c4056;text-align:left;font-size:13px}
+#lobbyTools #reset{color:#93374e}
+body:not(.playing) #footer{padding:7px 0;color:#6e607a;font-weight:600}
+@media (min-width:450px){.lobby-felt{padding-inline:16px}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header id="masthead"><h1>手癢就來摸</h1><small>誰與爭鋒｜四人練習，不計入正式戰績</small></header>
-<a href="/" id="practiceBack" class="practice-back">返回誰與爭鋒</a>
+<nav class="practice-nav" aria-label="練習桌導覽"><a href="/" id="practiceBack" class="practice-back"><span aria-hidden="true">‹</span>回誰與爭鋒</a><span class="lobby-label">四人練習</span></nav>
+<header id="masthead"><span class="lobby-logo" aria-hidden="true">中</span><div class="lobby-brand-text"><div class="lobby-eyebrow">誰與爭鋒・練習桌</div><h1>手癢就來摸</h1></div></header>
 <div id="notice" role="status" aria-live="polite" class="status"></div>
 <section id="joinPanel" class="panel">
 <h2>手癢了，開摸！</h2>
@@ -79,11 +127,13 @@ body.playing{padding:0;overflow:hidden;background:#201923;color:var(--cream)}
 <p id="tableModeHint" class="muted">若一直停在這裡，請返回房間再進入。</p>
 <div class="row"><input id="name" aria-label="練習暱稱" maxlength="32" placeholder="輸入練習暱稱" autocomplete="nickname"><button id="join" class="primary" type="button" disabled>加入等待室</button></div>
 </section>
-<section id="lobby" class="panel hidden">
-<h2>等待室 <span id="count" class="tag"></span></h2><div id="players" class="players"></div>
-<p id="identity" class="muted"></p>
-<div class="row" id="lobbyTools"><button id="reconnect" class="hidden">重新連線</button><button id="leave" class="hidden">離開等待室</button><button id="reset" class="hidden">清除此裝置的練習身分</button></div>
-<button id="ready" class="primary hidden">準備</button>
+<section id="lobby" class="panel hidden" aria-labelledby="lobbyTitle">
+<div class="lobby-heading"><div><span id="lobbyRoomName" class="lobby-room-name">練習桌</span><h2 id="lobbyTitle">開桌等待室</h2></div><span class="lobby-population"><span id="count">0/4</span> 到桌</span></div>
+<div class="lobby-felt" aria-label="四個等候位" id="players"></div>
+<p id="identity" class="lobby-info"></p>
+<button id="ready" class="primary hidden" type="button">我準備好了</button>
+<button id="computerFill" type="button" class="hidden">＋ 電腦補位</button>
+<div class="lobby-actions hidden" id="lobbyActions"><button id="leave" class="hidden" type="button">離開等待室</button><details id="lobbySettings" class="lobby-settings"><summary>桌況設定</summary><div id="lobbyTools" class="row"><button id="reconnect" class="hidden" type="button">重新連線</button><button id="reset" class="hidden" type="button">清除此裝置的練習身分</button></div></details></div>
 </section>
 <section id="finalPanel" class="panel hidden" aria-live="polite">
 <h2>本場練習已結束</h2><p class="muted">四圈完成｜僅供練習，不寫入正式戰績</p><div id="finalSummary"></div><p id="finalHands" class="muted"></p><p id="nextMatchStatus" class="muted" aria-live="polite"></p><button id="nextMatch" type="button" class="primary">再打一將</button>
@@ -94,7 +144,7 @@ body.playing{padding:0;overflow:hidden;background:#201923;color:var(--cream)}
 <div id="round" class="round-chip">東一局</div>
 <details id="tableTools" class="table-tools"><summary>選項</summary>
 <div class="tools-popover"><a href="/" id="practiceTableBack" class="practice-back hidden">返回誰與爭鋒</a><div id="tableToolActions" class="row"></div>
-<section id="abortPanel" class="hidden" aria-live="polite"><h3>斷線中止協議</h3><p id="abortInfo"></p><div id="abortActions" class="row"></div><p>有玩家離線達 3 分鐘才能提出，須四人一致同意。</p></section></div>
+<section id="abortPanel" class="hidden" aria-live="polite"><h3>斷線中止協議</h3><p id="abortInfo"></p><div id="abortActions" class="row"></div><p id="abortHelp">有玩家離線達 3 分鐘才能提出，須四人一致同意。</p></section></div>
 </details>
 </div>
 <div class="felt">
@@ -111,6 +161,6 @@ body.playing{padding:0;overflow:hidden;background:#201923;color:var(--cream)}
 </section>
 <footer id="footer">本桌分數只供練習，不寫入正式戰績</footer>
 </div>
-<script defer src="/practice-ui/pilot-boot-1.js"></script>
+<script defer src="/practice-ui/pilot-boot-2.js"></script>
 </body>
 </html>

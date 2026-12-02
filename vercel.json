@@ -65,6 +65,19 @@
           "value": "no-store"
         }
       ]
+    },
+    {
+      "source": "/practice-ui/pilot-boot-2.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -151,6 +164,10 @@
     {
       "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/draw/apply",
       "destination": "/api/practice-pilot?action=draw%2Fapply"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/bots",
+      "destination": "/api/practice-pilot?action=bots"
     }
   ]
 }
