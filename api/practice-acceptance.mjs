@@ -30,14 +30,13 @@ async function readJson(request) {
 
 export function makePracticeAcceptance({env=process.env,fetchImpl=fetch}={}) {
  return async request=>{
-  const host=env.VERCEL_URL??'';
+  const hosts=new Set([env.VERCEL_URL,env.PRACTICE_ACCEPTANCE_BRANCH_HOST].filter(host=>typeof host==='string'&&HOST.test(host)));
   const allowedRoom=env.PRACTICE_ACCEPTANCE_ROOM_ID??'';
-  if(env.VERCEL_ENV!=='preview'||!HOST.test(host)||!ID.test(allowedRoom))
+  if(env.VERCEL_ENV!=='preview'||hosts.size===0||!ID.test(allowedRoom))
    return deny(404,'acceptance_unavailable');
   const url=new URL(request.url);
   if(request.method!=='POST')return deny(405,'post_required');
-  const origin='https://'+host;
-  if(url.origin!==origin||request.headers.get('origin')!==origin)
+  if(url.protocol!=='https:'||url.port||!hosts.has(url.hostname)||request.headers.get('origin')!==url.origin)
    return deny(403,'origin_rejected');
   const path=/^\/practice-api\/rooms\/([A-Za-z0-9_]{1,64})\/(.+)$/.exec(url.pathname);
   const room=path?.[1]??url.searchParams.get('room');
