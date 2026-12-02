@@ -25,16 +25,84 @@
       "destination": "https://practice.mahjongbattle.app/practice"
     },
     {
-      "source": "/practice-health",
-      "destination": "https://practice.mahjongbattle.app/practice-health"
-    },
-    {
       "source": "/practice-assets/:path*",
       "destination": "https://practice.mahjongbattle.app/practice-assets/:path*"
     },
     {
-      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/:path*",
-      "destination": "https://practice.mahjongbattle.app/practice-api/rooms/i2bsu1nrsyxbmmn/:path*"
+      "source": "/practice-health",
+      "destination": "/api/practice-pilot?action=health"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/access",
+      "destination": "/api/practice-pilot?action=access"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/join",
+      "destination": "/api/practice-pilot?action=join"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/ready",
+      "destination": "/api/practice-pilot?action=ready"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/match/ready",
+      "destination": "/api/practice-pilot?action=match%2Fready"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/snapshot",
+      "destination": "/api/practice-pilot?action=snapshot"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/action",
+      "destination": "/api/practice-pilot?action=action"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/sync",
+      "destination": "/api/practice-pilot?action=sync"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/leave",
+      "destination": "/api/practice-pilot?action=leave"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/heartbeat",
+      "destination": "/api/practice-pilot?action=heartbeat"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/abort/propose",
+      "destination": "/api/practice-pilot?action=abort%2Fpropose"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/abort/vote",
+      "destination": "/api/practice-pilot?action=abort%2Fvote"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/abort/reset",
+      "destination": "/api/practice-pilot?action=abort%2Freset"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/settlement/propose",
+      "destination": "/api/practice-pilot?action=settlement%2Fpropose"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/settlement/vote",
+      "destination": "/api/practice-pilot?action=settlement%2Fvote"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/settlement/apply",
+      "destination": "/api/practice-pilot?action=settlement%2Fapply"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/draw/propose",
+      "destination": "/api/practice-pilot?action=draw%2Fpropose"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/draw/vote",
+      "destination": "/api/practice-pilot?action=draw%2Fvote"
+    },
+    {
+      "source": "/practice-api/rooms/i2bsu1nrsyxbmmn/draw/apply",
+      "destination": "/api/practice-pilot?action=draw%2Fapply"
     }
   ]
 }

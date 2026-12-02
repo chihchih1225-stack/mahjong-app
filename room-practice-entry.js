@@ -8,10 +8,22 @@
   const key='mahjong-practice-room-context-v1';
   let busy=false;
   const tell=(message)=>{status.textContent=message;};
-  async function checkedJSON(path, options={}){
-    const res=await fetch(path,{...options,cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(7000)});
-    if(!res.ok||!res.headers.get('content-type')?.includes('application/json'))throw Error('practice_unavailable');
-    return res.json();
+  async function checkPracticeAccess(roomId,memberToken){
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),14000);
+    try{
+      const res=await fetch('/practice-api/rooms/'+roomId+'/access',{
+        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({roomId,memberToken}),
+        cache:'no-store',credentials:'same-origin',redirect:'error',signal:controller.signal
+      });
+      const data=res.headers.get('content-type')?.includes('application/json')?await res.json():null;
+      if(res.ok&&data?.allowed===true&&data?.roomId===roomId)return;
+      if(res.status===504)throw Error('practice_timeout');
+      if(res.status===403&&['not_room_member','member_token_required'].includes(data?.error))throw Error('practice_membership');
+      if(res.status===429)throw Error('practice_busy');
+      throw Error('practice_unavailable');
+    }catch(e){if(controller.signal.aborted)throw Error('practice_timeout');throw e;}
+    finally{clearTimeout(timer);}
   }
   async function practiceNavigationReady(){
     const worker=navigator.serviceWorker?.controller;
@@ -38,7 +50,7 @@
     if(getActiveGame()){
       tell('這台裝置有一場正式牌局尚未結束。請先回去完成計分，練習桌不會清除進度。');return;
     }
-    busy=true;button.disabled=true;tell('正在確認練習桌連線…');
+    busy=true;button.disabled=true;tell('正在開啟練習桌…');
     let stored=false;
     try{
       if(!await practiceNavigationReady()){
@@ -49,29 +61,23 @@
         return;
       }
       if(!stillHere())return;
-      const health=await checkedJSON('/practice-health');
-      if(health?.ok!==true||health?.service!=='mahjong-practice-room-v1'||health?.persistent!==true)throw Error('practice_unavailable');
-      if(!stillHere())return;
-      const membership=await getCurrentRoomPlayerAccess(roomId);
-      if(!stillHere())return;
-      if(membership?.room!==roomId||membership?.user!==account.record.id){
-        tell('只有這個房間的會員可以加入練習桌。');return;
-      }
-      const access=await checkedJSON('/practice-api/rooms/'+roomId+'/access',{
-        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({roomId,memberToken:account.token})
-      });
-      if(access?.allowed!==true||access?.roomId!==roomId)throw Error('practice_unavailable');
+      tell('正在確認房間會員身分…');
+      await checkPracticeAccess(roomId,account.token);
       if(!stillHere())return;
       if(getActiveGame()){tell('正式牌局仍在計分，請先回去完成本局。');return;}
       sessionStorage.setItem(key,JSON.stringify({roomId,memberToken:account.token,roomName:String(room.name||'').slice(0,64)}));
       stored=true;
       location.assign('/practice');
-    }catch{
+    }catch(e){
       if(stored)sessionStorage.removeItem(key);
-      if(stillHere())tell('練習服務暫時無法開啟，正式計分和戰績可照常使用。');
+      if(!stillHere())return;
+      if(e.message==='practice_membership'){tell('練習桌沒能確認房間會員身分，請重新登入官網再試。');return;}
+      if(e.message==='practice_timeout'){tell('練習桌連線逾時，可以再試一次。正式計分不受影響。');return;}
+      if(e.message==='practice_busy'){tell('練習桌正在忙，稍等一下再試。');return;}
+      tell('練習桌暫時無法開啟，正式計分和戰績可照常使用。');
     }finally{
       busy=false;button.disabled=false;
-      if(status.textContent==='正在確認練習桌連線…')tell('');
+      if(['正在開啟練習桌…','正在確認房間會員身分…'].includes(status.textContent))tell('');
     }
   });
 })();
