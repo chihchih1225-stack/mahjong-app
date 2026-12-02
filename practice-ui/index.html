@@ -65,6 +65,7 @@ body.playing{padding:0;overflow:hidden;background:#201923;color:var(--cream)}
 #joinPanel .row{display:grid;gap:10px}
 #joinPanel input,#joinPanel button{width:100%;min-height:44px}
 #joinPanel button:disabled{opacity:.65}
+#joinPanel .resume-seat{background:#f4edf8;color:#593c70;border:1px solid #d5c5e4;font-size:14px;font-weight:800;border-radius:13px}
 #notice:empty{display:none}
 
 /* The waiting room is its own screen. In-game styles and controls stay scoped to the game. */
@@ -125,7 +126,7 @@ body:not(.playing) #footer{padding:7px 0;color:#6e607a;font-weight:600}
 <h2>手癢了，開摸！</h2>
 <p id="roomHint" class="muted">正在連上房間…</p>
 <p id="tableModeHint" class="muted">若一直停在這裡，請返回房間再進入。</p>
-<div class="row"><input id="name" aria-label="練習暱稱" maxlength="32" placeholder="輸入練習暱稱" autocomplete="nickname"><button id="join" class="primary" type="button" disabled>加入等待室</button></div>
+<div class="row"><input id="name" aria-label="練習暱稱" maxlength="32" placeholder="輸入練習暱稱" autocomplete="nickname"><button id="join" class="primary" type="button" disabled>加入等待室</button><button id="resumeSeat" type="button" class="resume-seat" disabled>接回原座位</button></div>
 </section>
 <section id="lobby" class="panel hidden" aria-labelledby="lobbyTitle">
 <div class="lobby-heading"><div><span id="lobbyRoomName" class="lobby-room-name">練習桌</span><h2 id="lobbyTitle">開桌等待室</h2></div><span class="lobby-population"><span id="count">0/4</span> 到桌</span></div>
@@ -161,6 +162,6 @@ body:not(.playing) #footer{padding:7px 0;color:#6e607a;font-weight:600}
 </section>
 <footer id="footer">本桌分數只供練習，不寫入正式戰績</footer>
 </div>
-<script defer src="/practice-ui/pilot-boot-2.js"></script>
+<script defer src="/practice-ui/pilot-boot-3.js"></script>
 </body>
 </html>
