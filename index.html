@@ -2540,6 +2540,21 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 .v188-live-jump{width:auto;margin:6px 0;border:0;border-radius:10px;padding:6px 10px;background:#eaf2fc;color:#37577c;font-weight:850}
 @media(max-width:390px){.v1852-compare-table{font-size:11px}.v1852-compare-table td{padding:11px 2px}}
 </style>
+<style id="room-practice-pilot-style">
+#roomPracticeCard[hidden],#roomPracticeStatus:empty{display:none!important}
+#roomPracticeCard{padding:16px;border:1px solid #e3d9f4;background:linear-gradient(145deg,#fbf7ff 0%,#f4effc 62%,#eef6fc 100%);color:#302448}
+#roomPracticeCard .practice-card-heading{display:flex;align-items:center;gap:12px;min-width:0}
+#roomPracticeCard .practice-card-tile{flex:0 0 auto;display:grid;place-items:center;width:44px;height:48px;border-radius:14px;background:#fff9f3;border:1px solid #e8dcef;box-shadow:0 2px 0 #e5d8ed;color:#a64459;font-size:25px;font-weight:850}
+#roomPracticeCard .practice-card-text{flex:1;min-width:0}
+#roomPracticeCard h2{margin:0;color:#352650;font-size:20px;line-height:1.2;font-weight:850;white-space:nowrap}
+#roomPracticeCard .practice-card-caption{margin:5px 0 0;color:#554c65;font-size:13px;line-height:1.45}
+#roomPracticeCard .practice-card-badge{align-self:flex-start;flex:0 0 auto;white-space:nowrap;border-radius:999px;padding:4px 8px;background:#e8dff5;color:#514068;font-size:11px;font-weight:750;line-height:1.35}
+#roomPracticeOpen{display:block;width:100%;min-height:48px;margin:13px 0 0;padding:10px 14px;border:0;border-radius:14px;background:#674b91;color:#fff;font-size:16px;font-weight:850;line-height:1.35;text-align:center}
+#roomPracticeOpen:focus-visible{outline:3px solid #a88ccb;outline-offset:3px}
+#roomPracticeOpen[disabled]{opacity:.68}
+#roomPracticeStatus{margin:8px 0 0;color:#514068;font-size:13px;line-height:1.45}
+@media(max-width:350px){#roomPracticeCard .practice-card-heading{gap:8px}#roomPracticeCard .practice-card-tile{width:39px;height:43px}#roomPracticeCard h2{font-size:18px}#roomPracticeCard .practice-card-badge{padding:3px 6px}}
+</style>
 </head>
 
 
@@ -2708,10 +2723,17 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
   </div>
 
 
-  <div class="card room-protected" id="roomPracticeCard">
-    <div class="toprow"><h2>🀄 手癢就來摸</h2><button id="roomPracticeOpen" type="button" class="secondary">進入練習桌</button></div>
-    <p class="muted">房間會員四人開桌｜無花牌｜練習分不計入正式戰績</p>
-    <p id="roomPracticeStatus" class="muted" role="status" aria-live="polite"></p>
+  <div class="card room-protected" id="roomPracticeCard" data-practice-room="i2bsu1nrsyxbmmn" hidden>
+    <div class="practice-card-heading">
+      <span class="practice-card-tile" aria-hidden="true">中</span>
+      <div class="practice-card-text">
+        <h2>手癢就來摸</h2>
+        <p class="practice-card-caption">練習局，不計入正式戰績</p>
+      </div>
+      <span class="practice-card-badge">四人試玩</span>
+    </div>
+    <button id="roomPracticeOpen" type="button">進入練習桌</button>
+    <p id="roomPracticeStatus" role="status" aria-live="polite"></p>
   </div>
 
 
@@ -10657,6 +10679,8 @@ function renderRoomDashboard(loadShared=true,statsOnly=false){
   document.querySelectorAll('[data-room-filter]').forEach(btn=>btn.classList.toggle('active',btn.dataset.roomFilter===roomTimeFilter))
   v150SyncCustomRange()
   document.getElementById('roomDashboardTitle').textContent=room.name
+  const practiceCard=document.getElementById('roomPracticeCard')
+  if(practiceCard) practiceCard.hidden=!room.pocketbase||room.id!==practiceCard.dataset.practiceRoom
   const inviteEl=document.getElementById('roomInviteCodeDisplay'); if(inviteEl) inviteEl.innerHTML=room.invite_code?`<span>邀請碼 <b>${room.invite_code}</b></span><button type="button" class="link" style="margin-left:8px;padding:5px 9px" onclick="shareCurrentRoom()" aria-label="分享房間邀請">↗ 分享</button>`:''
   if(!statsOnly){
     syncCurrentRoomMembers()

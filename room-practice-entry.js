@@ -16,6 +16,7 @@
   button.addEventListener('click', async()=>{
     if(busy)return;
     const roomId=currentRoomId, account=pbAuth, room=appData?.rooms?.find(r=>r.id===roomId&&r.pocketbase);
+    if(roomId!==card.dataset.practiceRoom){tell('練習桌目前僅在試玩房間開放。');return;}
     if(!room||!account?.record?.id||typeof account.token!=='string'||!account.token||!(/^[A-Za-z0-9_]{1,64}$/).test(roomId)){
       tell('請先登入並進入你已加入的房間。');return;
     }
