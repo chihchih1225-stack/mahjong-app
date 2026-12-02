@@ -13,6 +13,19 @@
     if(!res.ok||!res.headers.get('content-type')?.includes('application/json'))throw Error('practice_unavailable');
     return res.json();
   }
+  async function practiceNavigationReady(){
+    const worker=navigator.serviceWorker?.controller;
+    if(!worker)return true;
+    if(typeof MessageChannel!=='function')return false;
+    return new Promise(resolve=>{
+      const channel=new MessageChannel();
+      let done=false;
+      const finish=value=>{if(done)return;done=true;clearTimeout(timeout);channel.port1.close();resolve(value);};
+      const timeout=setTimeout(()=>finish(false),650);
+      channel.port1.onmessage=event=>finish(event.data==='PRACTICE_NETWORK_READY'&&navigator.serviceWorker.controller===worker);
+      try{worker.postMessage({type:'CHECK_PRACTICE_NETWORK'},[channel.port2]);}catch{finish(false);}
+    });
+  }
   button.addEventListener('click', async()=>{
     if(busy)return;
     const roomId=currentRoomId, account=pbAuth, room=appData?.rooms?.find(r=>r.id===roomId&&r.pocketbase);
@@ -28,6 +41,14 @@
     busy=true;button.disabled=true;tell('正在確認練習桌連線…');
     let stored=false;
     try{
+      if(!await practiceNavigationReady()){
+        if(stillHere()){
+          tell('請先按「立即更新」，再進入練習桌。也可以直接用 Safari 開啟官網試玩。');
+          navigator.serviceWorker?.getRegistration?.().then(reg=>reg?.update()).catch(()=>{});
+        }
+        return;
+      }
+      if(!stillHere())return;
       const health=await checkedJSON('/practice-health');
       if(health?.ok!==true||health?.service!=='mahjong-practice-room-v1'||health?.persistent!==true)throw Error('practice_unavailable');
       if(!stillHere())return;
