@@ -203,7 +203,27 @@ async function run(browser,preview){
   assert.match(await pg.locator('iframe').getAttribute('src'),/look=3-0-7-0-0-0-0/)
   await pg.locator('.account-avatar-dialog [type=button]').first().tap()
   await dlg.waitFor({state:'detached'})
-  await pg.evaluate(async id=>{currentRoomId=id;await syncCurrentRoomMembers()},fixtureRoom)
+  await pg.evaluate(async ({id,peer})=>{
+   currentRoomId=id
+   v152LastRankingRows=[{name:peer.display_name,sessions:1,net:300}]
+   v152RenderRanking()
+   if(document.querySelector('#roomRanking .avatar-player-circle img'))throw Error('portrait shown before membership data')
+   await syncCurrentRoomMembers()
+  },{id:fixtureRoom,peer})
+  assert.equal(await pg.locator('#roomRanking .avatar-player-text').textContent(),peer.display_name)
+  assert.match(await pg.locator('#roomRanking .avatar-player-image').getAttribute('src'),/test-peer/)
+  const picker=await pg.evaluate(({plist})=>{
+   P=plist.map(p=>p.display_name)
+   randomSeats()
+   const drawn=document.querySelectorAll('#seatResult .seat-line .avatar-player-circle').length
+   startManualSeats()
+   for(const [i,p] of P.entries())changeManualSeat(i,p)
+   const selected=[...document.querySelectorAll('#seatResult .manual-seat-select')].map(el=>el.value)
+   const avatars=document.querySelectorAll('#seatResult .manual-seat-avatar-summary .avatar-player-circle').length
+   const portraits=document.querySelectorAll('#seatResult .manual-seat-avatar-summary img').length
+   return {drawn,selected,avatars,portraits}
+  },{plist})
+  assert.deepEqual(picker,{drawn:4,selected:plist.map(p=>p.display_name),avatars:4,portraits:2})
   assert.equal(await pg.locator('#roomMembers .room-member-avatar img').count(),2)
   assert.equal(await pg.locator('#roomMembers .room-member-row').filter({hasText:guest.display_name}).locator('img').count(),0)
   const board=await pg.evaluate(({plist,fixtureRoom})=>{
@@ -216,12 +236,38 @@ async function run(browser,preview){
    return [scorer,v32ViewerStatsHtml(false),v32ViewerStatsHtml(true)]
   },{plist,fixtureRoom})
   for(const html of board){
-   assert.equal((html.match(/seat-avatar-image/g)||[]).length,2)
+   assert.equal((html.match(/avatar-player-image/g)||[]).length,2)
+   assert.equal((html.match(/avatar-player-circle/g)||[]).length,4)
    assert.match(html,/\/api\/files\/users\/test-user\/lookv23070000_sample\.png/)
    assert.match(html,/\/api\/files\/users\/test-peer\/lookv23070000_sample\.png/)
    assert.match(html,/臨時訪客/)
    assert.match(html,/尚未選擇/)
    assert.match(html,/300/)
+  }
+  for(const [i,markup] of board.entries()){
+   await pg.setViewportSize(i===2?{width:844,height:390}:{width:390,height:844})
+   const fit=await pg.evaluate(async ({i,markup})=>{
+    const game=document.querySelector('#game')
+    for(const el of document.querySelectorAll('section'))el.classList.toggle('hidden',el!==game)
+    game.classList.toggle('live-viewer-mode',i!==0)
+    game.classList.toggle('projection-mode',i===2)
+    const target=document.querySelector(i===0?'#seatPicker':'#playerStats')
+    target.innerHTML=markup
+    await new Promise(requestAnimationFrame)
+    const names=[...target.querySelectorAll('.avatar-player-name')]
+    const boxes=names.map(label=>{
+     const circle=label.querySelector('.avatar-player-circle'),text=label.querySelector('.avatar-player-text')
+     const a=circle.getBoundingClientRect(),b=text.getBoundingClientRect(),card=label.closest('.player-card,.viewer-player-card').getBoundingClientRect()
+     return {width:a.width,height:a.height,text:b.width,gap:b.left-a.right,spill:b.right-card.right}
+    })
+    const bad=target.querySelector('.avatar-player-circle img')
+    const circle=bad.parentElement
+    bad.dispatchEvent(new Event('error'))
+    return {boxes,fallback:!circle.querySelector('img')&&!!circle.querySelector('.avatar-player-initial').textContent}
+   },{i,markup})
+   assert.equal(fit.boxes.length,4)
+   assert.ok(fit.boxes.every(b=>b.width>=12&&b.height>=12&&b.text>4&&b.gap>=0&&b.spill<=1),JSON.stringify({i,...fit}))
+   assert.equal(fit.fallback,true)
   }
   // A directory collision or an unavailable portrait read cannot attach a different user's portrait.
   const ambiguous=await pg.evaluate(({rows,plist,fixtureRoom,peerAvatar})=>{

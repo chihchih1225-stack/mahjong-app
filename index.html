@@ -25,9 +25,9 @@
 <meta name="theme-color" content="#fffaf5">
 <title>誰與爭鋒</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/avatar/account.css">
+<link rel="stylesheet" href="/avatar/account.css?v=2023">
 <script src="/avatar/look.js"></script>
-<script src="/avatar/account.js"></script>
+<script src="/avatar/account.js?v=2023"></script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -4337,6 +4337,7 @@ async function logoutAccount(){
   if(!await uiConfirm('登出後，下次需要重新輸入帳號密碼。','要登出誰與爭鋒嗎？',{icon:'👋',okText:'登出'})) return
   globalThis.mahjongAvatars?.forget()
   savePocketBaseAuth(null)
+  globalThis.mahjongAvatars?.refreshNames?.()
   document.getElementById('authForm')?.reset()
   setAuthMode('login')
   show('auth')
@@ -5214,13 +5215,16 @@ async function applyRoomOwnerControls(){
 let v35RoomPickerEntries=[]
 
 
+function playerNameHtml(name,options){
+  return globalThis.mahjongAvatars?.name?.(name,options)??escapeHtml(name||'')
+}
 function v35SelectedPlayerNames(){
   return [1,2,3,4].map(i=>(document.getElementById('player'+i)?.value||'').trim()).filter(Boolean)
 }
 function v35RefreshPickerSelected(){
   const selected=v35SelectedPlayerNames()
   const summary=document.getElementById('roomPlayerSelectedSummary')
-  if(summary) summary.innerHTML=selected.map(name=>`<span class="room-player-selected-chip">${escapeHtml(name)}</span>`).join('')
+  if(summary) summary.innerHTML=selected.map(name=>`<span class="room-player-selected-chip">${playerNameHtml(name)}</span>`).join('')
   const select=document.getElementById('roomPlayerSelect')
   if(select){
     const set=new Set(selected)
@@ -5256,7 +5260,7 @@ function v38RenderRoomPlayerMenu(){
   const selected=new Set(v35SelectedPlayerNames())
   const registered=v35RoomPickerEntries.filter(x=>x.type==='registered')
   const guests=v35RoomPickerEntries.filter(x=>x.type==='guest')
-  const group=(title,items)=>items.length?`<div class="room-player-group-title">${title}</div>${items.map(x=>{const isSelected=selected.has(x.name);const badge=x.type==='guest'?'<span class="room-player-option-badge guest">未註冊</span>':`<span class="room-player-option-badge">${x.role==='owner'?'房主':'會員'}</span>`;const idx=v35RoomPickerEntries.indexOf(x);return `<button type="button" class="room-player-option ${isSelected?'selected':''}" ${isSelected?'disabled':''} onclick="v38PickRoomPlayerByIndex(${idx})"><span>${escapeHtml(x.name)}</span>${badge}</button>`}).join('')}`:''
+  const group=(title,items)=>items.length?`<div class="room-player-group-title">${title}</div>${items.map(x=>{const isSelected=selected.has(x.name);const badge=x.type==='guest'?'<span class="room-player-option-badge guest">未註冊</span>':`<span class="room-player-option-badge">${x.role==='owner'?'房主':'會員'}</span>`;const idx=v35RoomPickerEntries.indexOf(x);return `<button type="button" class="room-player-option ${isSelected?'selected':''}" ${isSelected?'disabled':''} onclick="v38PickRoomPlayerByIndex(${idx})">${playerNameHtml(x.name,{source:'id',id:x.user||''})}${badge}</button>`}).join('')}`:''
   menu.innerHTML=group('已註冊房間成員',registered)+group('曾一起打過的未註冊玩家',guests)
   if(!v35RoomPickerEntries.length)menu.innerHTML='<div class="room-player-empty" style="padding:10px">目前沒有可選的房間玩家</div>'
   btn.disabled=!v35RoomPickerEntries.length
@@ -5607,11 +5611,11 @@ function renderDrawTable(){
       <div class="grid2" style="gap:9px">
         ${remaining.map(player=>`
           <button class="dealer-choice" onclick="chooseNextDrawer(${JSON.stringify(player).replace(/"/g,'&quot;')})">
-            <b>${escapeHtml(player)}</b>
+            <b>${playerNameHtml(player)}</b>
           </button>
         `).join('')}
       </div>
-      ${drawOrder.length?`<div class="muted" style="margin-top:12px">已抽：${drawOrder.map(escapeHtml).join(' → ')}</div>`:''}
+      ${drawOrder.length?`<div class="muted" style="margin-top:12px">已抽：${drawOrder.map(p=>playerNameHtml(p)).join(' → ')}</div>`:''}
     </div>
   `
 
@@ -5631,7 +5635,7 @@ function showDrawTilesFor(player){
   container.innerHTML=`
     <div style="text-align:center;margin-top:18px">
       <div class="muted">現在輪到</div>
-      <div style="font-size:23px;font-weight:900;margin-top:3px">${escapeHtml(player)}</div>
+      <div style="font-size:23px;font-weight:900;margin-top:3px">${playerNameHtml(player)}</div>
       <div class="muted" style="margin-top:4px">選一張牌</div>
     </div>
     <div class="draw-grid">
@@ -5659,7 +5663,7 @@ function pickDrawTile(index){
     .getElementById('seatResult')
     .innerHTML=`
       <div style="text-align:center;margin-top:22px">
-        <div class="muted">${escapeHtml(player)} 抽到</div>
+        <div class="muted">${playerNameHtml(player)} 抽到</div>
         <div style="width:90px;height:115px;margin:14px auto;display:grid;place-items:center;background:white;border:2px solid #ebe5dc;border-bottom:6px solid #d9e9df;border-radius:10px;font-size:43px;font-weight:950;color:#527c68">
           ${wind}
         </div>
@@ -5724,7 +5728,7 @@ function randomSeats(){
 
 
             <b>
-              ${player}
+              ${playerNameHtml(player)}
             </b>
 
 
@@ -5769,7 +5773,7 @@ function renderManualSeats(){
   const el=document.getElementById('seatResult')
   if(!el)return
   const options=(windIndex)=>'<option value="">選擇玩家</option>'+P.map(p=>'<option value="'+escapeHtml(p)+'" '+(seats[windIndex]===p?'selected':'')+' '+(seats.includes(p)&&seats[windIndex]!==p?'disabled':'')+'>'+escapeHtml(p)+'</option>').join('')
-  el.innerHTML='<div class="manual-seat-help">依照座位選擇玩家，每人只能選一次</div><div class="manual-seat-grid">'+winds.map((wind,i)=>'<label class="manual-seat-tile '+(seats[i]?'is-selected':'')+'"><span class="manual-seat-heading"><span class="manual-seat-wind">'+escapeHtml(wind)+'</span><span>'+escapeHtml(wind)+'風</span></span><select class="manual-seat-select" aria-label="'+escapeHtml(wind)+'風玩家" onchange="changeManualSeat('+i+',this.value)">'+options(i)+'</select></label>').join('')+'</div>'
+  el.innerHTML='<div class="manual-seat-help">依照座位選擇玩家，每人只能選一次</div><div class="manual-seat-grid">'+winds.map((wind,i)=>'<label class="manual-seat-tile '+(seats[i]?'is-selected':'')+'"><span class="manual-seat-heading"><span class="manual-seat-wind">'+escapeHtml(wind)+'</span><span>'+escapeHtml(wind)+'風</span></span><span class="manual-seat-avatar-control">'+(seats[i]?'<span class="manual-seat-avatar-summary" aria-hidden="true">'+playerNameHtml(seats[i])+'</span>':'')+'<select class="manual-seat-select" aria-label="'+escapeHtml(wind)+'風玩家" onchange="changeManualSeat('+i+',this.value)">'+options(i)+'</select></span></label>').join('')+'</div>'
 }
 function changeManualSeat(index,player){
   if(player && seats.some((p,i)=>i!==index&&p===player))return
@@ -5822,7 +5826,7 @@ function goDealer(){
           </b>
 
 
-          ・${escapeHtml(player)}
+          ・${playerNameHtml(player)}
 
 
         </button>
@@ -5834,7 +5838,7 @@ function goDealer(){
   document.getElementById('recorderChoices').innerHTML=
     seats.map((player,index)=>`
       <button class="dealer-choice recorder-choice" onclick="selectRecorder(seats[${index}],this)">
-        <b>${winds[index]}位</b>・${escapeHtml(player)}
+        <b>${winds[index]}位</b>・${playerNameHtml(player)}
       </button>
     `).join('')
 
@@ -6714,12 +6718,12 @@ function cashflowTableHtml(order,rows,{history=false}={}){
   const cell=(n,cls='')=>`<td class="${cls?cls+' ':''}${n>0?'pos':n<0?'neg':'cashflow-zero'}">${n===null?'—':cls?(n===0?'$0':money(n)):(n>0?'+':'')+n.toLocaleString()}</td>`
   const scrollLabel=history?' tabindex="0" role="region" aria-label="提款機對手金額表，可左右滑動"':''
   let html=`<div class="cashflow-scroll"${scrollLabel}><table class="cashflow-table"><thead><tr><th scope="col">玩家 ↓ / 對手 →</th>`
-  html+=order.map(p=>`<th scope="col">${escapeHtml(p)}</th>`).join('')
+  html+=order.map(p=>`<th scope="col">${history?escapeHtml(p):playerNameHtml(p,{source:liveViewerMode?'live':'room'})}</th>`).join('')
   if(hasOthers)html+='<th>離場<br>對手</th>'
   if(hasUnexplained)html+='<th>未分列<br>金額</th>'
   html+='<th>合計</th></tr></thead><tbody>'
   rows.forEach(({from,against,others,total,unexplained})=>{
-    html+=`<tr><th scope="row" class="cashflow-rowname">${escapeHtml(from)}</th>`
+    html+=`<tr><th scope="row" class="cashflow-rowname">${history?escapeHtml(from):playerNameHtml(from,{source:liveViewerMode?'live':'room'})}</th>`
     against.forEach((n,i)=>{html+=from===order[i]?'<td class="cashflow-zero">—</td>':cell(n)})
     if(hasOthers)html+=cell(others)
     if(hasUnexplained)html+=cell(unexplained)
@@ -7605,7 +7609,7 @@ function gameSeatCardsHtml(players,interactive){
         <div class="water ${net>=0?'high':'low'}" style="height:${height}%"></div>
         <div class="player-content">
           <div class="player-wind">${getPlayerWind(player)}家${player===recorderPlayer?'<span class="recorder-tag">記錄者</span>':''}${won?`<span class="player-pick-tag win">${result==='詐胡'?'詐胡':result==='自摸'?'自摸':'胡牌'}</span>`:''}${lost?'<span class="player-pick-tag discard">放槍</span>':''}</div>
-          <div class="player-name">${globalThis.mahjongAvatars?.seat(player,!interactive)||''}${interactive&&roundLeaders.includes(player)?'<span class="leader-crown" title="目前局冠軍">👑</span> ':''}${escapeHtml(player)}${player===dealer?`<span class="dealer-seat-tag">${repeats>0?'莊・連'+repeats:'莊'}</span>`:''}</div>
+          <div class="player-name">${playerNameHtml(player,{source:interactive?'room':'live'})}${interactive&&roundLeaders.includes(player)?'<span class="leader-crown" title="目前局冠軍">👑</span>':''}${player===dealer?`<span class="dealer-seat-tag">${repeats>0?'莊・連'+repeats:'莊'}</span>`:''}</div>
           <div class="current-money">${net>=0?'+':''}$${net.toLocaleString()}</div>
         </div>
       </div>`
@@ -7645,7 +7649,7 @@ function renderMoneyPie(){
   pie.style.background=pieces.length?`conic-gradient(${pieces.join(',')})`:'#eee'
   legend.innerHTML=entries.map(({player,amount})=>{
     const share=total&&amount>0?`・${(amount/total*100).toFixed(1)}%`:''
-    return `<div class="legend-item"><span class="legend-dot" style="background:${colors[player]}"></span><span><b>${escapeHtml(player)}</b>・${money(amount)}${share}</span></div>`
+    return `<div class="legend-item"><span class="legend-dot" style="background:${colors[player]}"></span><span><b>${playerNameHtml(player,{source:liveViewerMode?'live':'room'})}</b>・${money(amount)}${share}</span></div>`
   }).join('')
 }
 
@@ -8659,7 +8663,7 @@ async function finishDetailedGameOnce(){
 
 
             <b>
-              ${player}
+              ${playerNameHtml(player)}
             </b>
 
 
@@ -8963,7 +8967,7 @@ function showSeriesSettlement(){
       ${rows.map((x,i)=>{
         const action=x.amount>0?'收':x.amount<0?'付':'平'
         const cls=x.amount>0?'receive':x.amount<0?'pay':'even'
-        return `<div class="series-settlement-row ${cls}"><div><span class="series-rank">${i+1}</span><b>${escapeHtml(x.name)}</b></div><div class="series-money"><b>${money(x.amount)}</b><span>${action==='平'?'不用收付':action+' '+moneyAbs(x.amount)}</span></div></div>`
+        return `<div class="series-settlement-row ${cls}"><div><span class="series-rank">${i+1}</span><b>${playerNameHtml(x.name)}</b></div><div class="series-money"><b>${money(x.amount)}</b><span>${action==='平'?'不用收付':action+' '+moneyAbs(x.amount)}</span></div></div>`
       }).join('')}
     </div>
     <div class="series-audit ${total===0?'ok':'bad'}">
@@ -9071,7 +9075,7 @@ async function showTodaySummary(){
   const rows=Object.values(stats).sort((a,b)=>b.net-a.net)
   const top=(key,low=false)=>[...rows].sort((a,b)=>low?(b[key]-a[key]):(b[key]-a[key]))[0]
   const winner=rows[0],hu=top('wins'),self=top('selfdraws'),bomb=top('discards')
-  const award=(icon,label,x,key,moneyMode=false)=>x&&Number(x[key]??x.net)>0?`<div class="career-stat"><div class="k">${icon} ${label}</div><div class="v" style="font-size:17px">${escapeHtml(x.name)}</div><div class="muted">${moneyMode?money(x.net):Number(x[key]||0)+' 次'}</div></div>`:''
+  const award=(icon,label,x,key,moneyMode=false)=>x&&Number(x[key]??x.net)>0?`<div class="career-stat"><div class="k">${icon} ${label}</div><div class="v" style="font-size:17px">${playerNameHtml(x.name)}</div><div class="muted">${moneyMode?money(x.net):Number(x[key]||0)+' 次'}</div></div>`:''
   content.innerHTML=`
     <div class="career-note" style="margin-top:12px"><b>今日共 ${sessions.length} 場</b>・${new Set(sessions.map(x=>Number(x.tableNumber||1))).size} 桌・⏱️ ${hasDuration?formatDurationMs(totalMs):'部分牌局尚無耗時紀錄'}</div>
     <div class="career-grid" style="margin-top:12px">
@@ -9080,7 +9084,7 @@ async function showTodaySummary(){
       ${award('🎯','今日自摸王',self,'selfdraws')}
       ${award('💣','今日放槍王',bomb,'discards')}
     </div>
-    <div style="margin-top:14px">${rows.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${x.sessions} 將・胡 ${x.wins}・自摸 ${x.selfdraws}・放槍 ${x.discards}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join('')}</div>`
+    <div style="margin-top:14px">${rows.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${playerNameHtml(x.name)}</b><div class="muted">${x.sessions} 將・胡 ${x.wins}・自摸 ${x.selfdraws}・放槍 ${x.discards}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join('')}</div>`
   modal.classList.remove('hidden')
 }
 function closeTodaySummary(){ document.getElementById('todaySummaryModal')?.classList.add('hidden') }
@@ -10358,8 +10362,8 @@ function v152RenderRanking(){
   }
   const expanded=(v149RankingExpanded===true)
   const visible=expanded?rows:rows.slice(0,4)
-  const moneyBody=visible.length?visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${x.sessions} 將・勝率 ${((Number(x.sessionWins||0)/Math.max(1,Number(x.sessions||0)))*100).toFixed(1)}%・平均 ${money(Math.round(Number(x.net||0)/Math.max(1,Number(x.sessions||0))))}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join(''):'這個期間還沒有牌局紀錄。'
-  const body=level?(visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${x.title}・累積 ${x.sessions} 將</div></div><div class="v117-rank-level">Lv.${x.level}</div></div>`).join('')||'這個房間還沒有牌局紀錄。'):moneyBody
+  const moneyBody=visible.length?visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${playerNameHtml(x.name)}</b><div class="muted">${x.sessions} 將・勝率 ${((Number(x.sessionWins||0)/Math.max(1,Number(x.sessions||0)))*100).toFixed(1)}%・平均 ${money(Math.round(Number(x.net||0)/Math.max(1,Number(x.sessions||0))))}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join(''):'這個期間還沒有牌局紀錄。'
+  const body=level?(visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${playerNameHtml(x.name)}</b><div class="muted">${x.title}・累積 ${x.sessions} 將</div></div><div class="v117-rank-level">Lv.${x.level}</div></div>`).join('')||'這個房間還沒有牌局紀錄。'):moneyBody
   box.innerHTML=`<div class="v117-ranking-switch"><button type="button" class="${level?'':'active'}" onclick="v117SetRankingMode('money')">輸贏排行</button><button type="button" class="${level?'active':''}" onclick="v117SetRankingMode('level')">等級排行</button></div>${body}`
   const extra=Math.max(0,rows.length-4)
   btn.hidden=extra===0
@@ -10656,7 +10660,7 @@ function renderRoomDashboard(loadShared=true,statsOnly=false){
     <div class="career-stat"><div class="k">累積將數</div><div class="v">${ss.length}</div></div>
     <div class="career-stat"><div class="k">累積把數</div><div class="v">${totalHands}</div></div>
     <div class="career-stat"><div class="k">參與玩家</div><div class="v">${rows.length}</div></div>
-    <div class="career-stat champion-stat"><div class="champion-crown">👑</div><div><div class="k">目前冠軍</div><div class="v">${escapeHtml(rows[0]?.name||'—')}</div>${rows[0]?`<div class="champion-money">${money(rows[0].net)}</div>`:''}</div></div>`
+    <div class="career-stat champion-stat"><div class="champion-crown">👑</div><div><div class="k">目前冠軍</div><div class="v">${rows[0]?playerNameHtml(rows[0].name):'—'}</div>${rows[0]?`<div class="champion-money">${money(rows[0].net)}</div>`:''}</div></div>`
   v152LastRankingRows=rows; v152RenderRanking()
   const roomTrend=document.getElementById('roomTrendChart'); if(roomTrend) roomTrend.innerHTML=roomTrendChartHtml(ss)
   v147RenderRoomCashflow(ss,document.getElementById('roomCashflowPlayer')?.value||'',rows)
@@ -10855,7 +10859,7 @@ function roomHonors(rows,sessions){
 function badgeHtml(rows,sessions){
   if(!rows.length)return '<div class="muted">累積幾場後，這裡會開始產生房間徽章。</div>'
   return roomHonors(rows,sessions).map(({icon,title,ws,desc})=>
-    `<div class="badge-card"><div class="badge-icon">${icon}</div><div class="badge-title">${title}</div><div class="badge-winner">${ws.map(x=>escapeHtml(x.name)).join('・')||'尚未產生'}</div><div class="badge-desc">${desc}</div></div>`
+    `<div class="badge-card"><div class="badge-icon">${icon}</div><div class="badge-title">${title}</div><div class="badge-winner">${ws.map(x=>playerNameHtml(x.name)).join('・')||'尚未產生'}</div><div class="badge-desc">${desc}</div></div>`
   ).join('')
 }
 
@@ -11451,7 +11455,7 @@ function v32ViewerStatsHtml(projected=document.getElementById('game')?.classList
     const wind=winds[seatIndex]||''
     const pos=getTablePosition(p)
     const dealerTag=p===dealer?'<span class="viewer-dealer-tag">莊</span>':''
-    return `<div class="viewer-player-card pos-${pos} ${p===dealer?'dealer':''}"><div class="viewer-player-top"><span class="viewer-player-name">${escapeHtml(wind)}家・${globalThis.mahjongAvatars?.seat(p,true)||''}${escapeHtml(p)} ${dealerTag}</span><span class="viewer-player-money" style="color:${n>=0?'#6caa8b':'#cf7f91'}">${n>=0?'+':''}$${n.toLocaleString()}</span></div><div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div></div>`
+    return `<div class="viewer-player-card pos-${pos} ${p===dealer?'dealer':''}"><div class="viewer-player-top"><span class="viewer-player-name"><span class="avatar-player-wind">${escapeHtml(wind)}家</span>${playerNameHtml(p,{source:'live'})}${dealerTag}</span><span class="viewer-player-money" style="color:${n>=0?'#6caa8b':'#cf7f91'}">${n>=0?'+':''}$${n.toLocaleString()}</span></div><div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div></div>`
   }).join('')
 }
 function v187HandBalanceSnapshot(hand){
@@ -11591,7 +11595,7 @@ function buildPaymentPreviewHtml(){
   // 核對數字只附在本把胡牌／自摸的金額旁，不影響實際金流或詐胡計算。
   const stakeRule=stakeRules[selectedStake]
   const confirmationForPlayer=player=>result==='胡牌'||result==='自摸'?amountConfirmation(changes[player],stakeRule):''
-  const lines=P.filter(p=>changes[p]!==0).map(p=>{const a=changes[p];let t='';if(result==='詐胡'&&p!==winner)t=`${fraudTai[p]??0} 台`;else if(result!=='詐胡')t=`${tai} 台`;const dealerBadge=p===dealer?`<span class="v38-dealer-tai">${dealerText}</span>`:'';return `<div class="payment-preview-row" style="display:flex;justify-content:space-between;align-items:center;margin:9px 0;font-size:16px"><span class="payment-preview-player" style="display:flex;align-items:center;flex-wrap:wrap;gap:2px"><b>${escapeHtml(p)}</b>${t?`<span class="v32-preview-sub">${t}</span>`:''}${dealerBadge}</span><b class="payment-preview-amount" style="font-size:17px;color:${a>0?'#6caa8b':'#cf7f91'}">${a>0?'+':''}${a.toLocaleString()}${confirmationForPlayer(p)}</b></div>`}).join('')
+  const lines=P.filter(p=>changes[p]!==0).map(p=>{const a=changes[p];let t='';if(result==='詐胡'&&p!==winner)t=`${fraudTai[p]??0} 台`;else if(result!=='詐胡')t=`${tai} 台`;const dealerBadge=p===dealer?`<span class="v38-dealer-tai">${dealerText}</span>`:'';return `<div class="payment-preview-row" style="display:flex;justify-content:space-between;align-items:center;margin:9px 0;font-size:16px"><span class="payment-preview-player" style="display:flex;align-items:center;flex-wrap:wrap;gap:2px"><b>${playerNameHtml(p)}</b>${t?`<span class="v32-preview-sub">${t}</span>`:''}${dealerBadge}</span><b class="payment-preview-amount" style="font-size:17px;color:${a>0?'#6caa8b':'#cf7f91'}">${a>0?'+':''}${a.toLocaleString()}${confirmationForPlayer(p)}</b></div>`}).join('')
   return `<div class="v32-preview-head">${baseTaiText}</div>${lines||'這一將目前沒有金額變動。'}`
 }
 
@@ -11664,7 +11668,7 @@ async function openRoomMemberStats(userId,nickname){
   closeRoomMemberStats()
   const modal=document.createElement('div');modal.id='roomMemberStatsModal';modal.className='modal member-stats-modal'
   modal.onclick=e=>{if(e.target===modal)closeRoomMemberStats()}
-  modal.innerHTML=`<div class="modal-box member-stats-box"><div class="member-stats-sticky"><div class="toprow"><div><div class="muted">${escapeHtml(room?.name||'房間')}・個人戰績</div><div class="member-stats-title">${escapeHtml(name)}</div>${rank?`<span class="member-stats-rank">房間第 ${rank} 名</span>`:''}</div><button class="modal-close-round" onclick="closeRoomMemberStats()" aria-label="關閉">×</button></div></div>
+  modal.innerHTML=`<div class="modal-box member-stats-box"><div class="member-stats-sticky"><div class="toprow"><div><div class="muted">${escapeHtml(room?.name||'房間')}・個人戰績</div><div class="member-stats-title">${playerNameHtml(name,{source:'id',id:userId||''})}</div>${rank?`<span class="member-stats-rank">房間第 ${rank} 名</span>`:''}</div><button class="modal-close-round" onclick="closeRoomMemberStats()" aria-label="關閉">×</button></div></div>
     <div class="career-grid">
       <div class="career-stat"><div class="k">累積輸贏</div><div class="v">${money(stat.net||0)}</div></div>
       <div class="career-stat"><div class="k">參與將數</div><div class="v">${stat.sessions||0} 場</div></div>
@@ -11735,7 +11739,7 @@ syncCurrentRoomMembers = async function(){
     })
     if(count)count.textContent=`${rows.length} 人`
     if(wrap)wrap.innerHTML=rows.length?rows.map(r=>{
-      const initial=escapeHtml(r.name.slice(0,1).toUpperCase()),uid=encodeURIComponent(r.userId||''),nn=encodeURIComponent(r.name)
+      const initial=escapeHtml(globalThis.mahjongAvatars?.initial?.(r.name)||r.name.slice(0,1).toUpperCase()),uid=encodeURIComponent(r.userId||''),nn=encodeURIComponent(r.name)
       return `<div class="room-member-row member-stats-open" onclick="openRoomMemberStats(decodeURIComponent('${uid}'),decodeURIComponent('${nn}'))" role="button" tabindex="0"><div class="room-member-main"><div class="room-member-avatar">${initial}</div><div style="min-width:0"><div class="room-member-name">${escapeHtml(r.name)}</div><div class="room-member-role">查看戰績</div></div></div><div style="display:flex;align-items:center;gap:8px">${r.isOwner?'<span class="room-owner-chip">房主</span>':''}<span class="member-stats-arrow">›</span></div></div>`
     }).join(''):'<div class="muted">這個房間目前還沒有玩家。</div>'
     return rows
@@ -12137,7 +12141,7 @@ syncCurrentRoomMembers = async function(){
     })
     if(count) count.textContent=`${rows.length} 人`
     if(wrap) wrap.innerHTML=rows.length?rows.map(r=>{
-      const initial=escapeHtml(r.name.slice(0,1).toUpperCase()),uid=encodeURIComponent(r.userId||''),nn=encodeURIComponent(r.name),mid=encodeURIComponent(r.memberId||'')
+      const initial=escapeHtml(globalThis.mahjongAvatars?.initial?.(r.name)||r.name.slice(0,1).toUpperCase()),uid=encodeURIComponent(r.userId||''),nn=encodeURIComponent(r.name),mid=encodeURIComponent(r.memberId||'')
       const hasMembership=r.memberId&&members.some(member=>member.id===r.memberId&&member.user===r.userId)
       const memberAvatar=hasMembership?globalThis.mahjongAvatars?.member(r.userId)||'':''
       const online=!!r.userId && onlineUserIds.has(r.userId)
@@ -13321,7 +13325,7 @@ showTodaySummary=async function(){
   const sessions=getTodayRoomSessions();if(!sessions.length){content.innerHTML='<div class="notice">今天這個房間還沒有已完成的牌局。</div>';return}
   const rows=aggregateSessions(sessions).sort((a,b)=>b.net-a.net), totalHands=sessions.reduce((n,s)=>n+(Array.isArray(s.hands)?s.hands.length:0),0)
   let totalMs=0; sessions.forEach(s=>{if(s.startedAt&&s.endedAt){const ms=new Date(s.endedAt)-new Date(s.startedAt);if(Number.isFinite(ms)&&ms>=0)totalMs+=ms}})
-  content.innerHTML=`<div class="career-note"><b>今日共 ${sessions.length} 將・${totalHands} 把</b>・${new Set(sessions.map(x=>Number(x.tableNumber||1))).size} 桌・⏱️ ${totalMs?formatDurationMs(totalMs):'尚無完整耗時'}</div><div style="margin-top:14px">${rows.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${escapeHtml(x.name)}</b><div class="muted">${x.sessions} 將・${x.handAppearances||0} 把・胡 ${x.wins}・自摸 ${x.selfdraws}・放槍 ${x.discards}</div><div class="muted">清一色 ${x.cleanSuit||0}・混一色 ${x.mixedSuit||0}・碰碰胡 ${x.pongPong||0}・小三元 ${x.smallThree||0}・大三元 ${x.bigThree||0}・MIGI ${x.migi||0}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join('')}</div>`
+  content.innerHTML=`<div class="career-note"><b>今日共 ${sessions.length} 將・${totalHands} 把</b>・${new Set(sessions.map(x=>Number(x.tableNumber||1))).size} 桌・⏱️ ${totalMs?formatDurationMs(totalMs):'尚無完整耗時'}</div><div style="margin-top:14px">${rows.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${playerNameHtml(x.name)}</b><div class="muted">${x.sessions} 將・${x.handAppearances||0} 把・胡 ${x.wins}・自摸 ${x.selfdraws}・放槍 ${x.discards}</div><div class="muted">清一色 ${x.cleanSuit||0}・混一色 ${x.mixedSuit||0}・碰碰胡 ${x.pongPong||0}・小三元 ${x.smallThree||0}・大三元 ${x.bigThree||0}・MIGI ${x.migi||0}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join('')}</div>`
 }
 </script>
 

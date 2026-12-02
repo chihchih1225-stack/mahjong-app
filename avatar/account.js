@@ -64,13 +64,15 @@
         if(url)portraits.set(user.id,url)
       }
     }
-    for(const player of players){
-      const name=canonicalPlayerName(player.display_name)
-      if(!name)continue
-      const id=player.player_type==='guest'?'':player.user||''
-      usersByName.set(name,usersByName.has(name)&&usersByName.get(name)!==id?'':id)
+    function addName(value,id){
+      const key=canonicalPlayerName(value)
+      if(!key)return
+      usersByName.set(key,usersByName.has(key)&&usersByName.get(key)!==id?'':id)
     }
+    for(const member of members)if(member.user)addName(member.nickname,member.user)
+    for(const player of players)addName(player.display_name,player.player_type==='guest'?'':player.user||'')
     roomState={roomId,viewerId,portraits,usersByName}
+    refreshNames()
   }
   function rememberLiveSeats(session,byId,roomPlayers){
     const usersByName=new Map()
@@ -84,7 +86,7 @@
     }
     liveState={roomId:session.room,sessionId:session.id,viewerId:accountId(),usersByName}
   }
-  function seat(name,viewer=liveViewerMode){
+  function seatUser(name,viewer=liveViewerMode){
     if(!currentRoomId||!accountId())return ''
     const key=canonicalPlayerName(name)
     const state=viewer?liveState:roomState
@@ -92,8 +94,40 @@
       (!viewer||state.sessionId===v32ViewingSessionId)
     const record=!viewer&&Object.hasOwn(remoteRoomPlayerMap,name)?remoteRoomPlayerMap[name]:null
     const verified=record?.room===currentRoomId&&record.player_type!=='guest'?record.user||'':''
-    const id=matches&&state.usersByName.has(key)?state.usersByName.get(key):verified
-    return imageMarkup(userPortrait(id),'seat-avatar-image')
+    return matches&&state.usersByName.has(key)?state.usersByName.get(key):verified
+  }
+  function seat(name,viewer=liveViewerMode){
+    return imageMarkup(userPortrait(seatUser(name,viewer)),'seat-avatar-image')
+  }
+  function namePortrait(name,source,id){
+    return source==='id'?userPortrait(id):userPortrait(seatUser(name,source==='live'))
+  }
+  const graphemes=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh-Hant',{granularity:'grapheme'}):null
+  function initial(name){
+    const value=String(name??'').trim()
+    const first=graphemes?graphemes.segment(value)[Symbol.iterator]().next().value?.segment:Array.from(value)[0]
+    return first?.toUpperCase()||'·'
+  }
+  function nameMarkup(name,{source='room',id=''}={}){
+    if(!name)return ''
+    const url=namePortrait(name,source,id)
+    return '<span class="avatar-player-name"><span class="avatar-player-circle" aria-hidden="true"'+
+      ' data-avatar-name="'+escapeHtml(name)+'" data-avatar-source="'+escapeHtml(source)+'"'+
+      ' data-avatar-id="'+escapeHtml(id)+'" data-avatar-room="'+escapeHtml(currentRoomId||'')+'">'+
+      '<span class="avatar-player-initial">'+escapeHtml(initial(name))+'</span>'+
+      imageMarkup(url,'avatar-player-image')+'</span>'+
+      '<span class="avatar-player-text" title="'+escapeHtml(name)+'">'+escapeHtml(name)+'</span></span>'
+  }
+  // Some game and ranking rows render before the roster request completes.
+  function refreshNames(){
+    for(const circle of document.querySelectorAll('[data-avatar-name]')){
+      const {avatarName:name,avatarSource:source,avatarId:id,avatarRoom:room}=circle.dataset
+      const url=room===currentRoomId?namePortrait(name,source,id):''
+      const old=circle.querySelector('img')
+      if((old?.getAttribute('src')||'')===url)continue
+      old?.remove()
+      if(url)circle.insertAdjacentHTML('beforeend',imageMarkup(url,'avatar-player-image'))
+    }
   }
 
   function choose({automatic=false}={}){
@@ -140,7 +174,7 @@
           if(accountId()!==id||pbAuth.token!==token){dialog.close();return}
           savePocketBaseAuth({token,record:{...pbAuth.record,...record}})
         }
-        updateProfile();dialog.close()
+        updateProfile();refreshNames();dialog.close()
       }catch(error){
         report('頭像沒有儲存。'+(error.message||'請稍後再試。'))
       }finally{
@@ -168,7 +202,7 @@
     choose({automatic:true})
   }
   globalThis.mahjongAvatars=Object.freeze({
-    updateProfile,choose,maybePrompt,forget,loadRoomPortraits,rememberRoom,rememberLiveSeats,seat,
+    updateProfile,choose,maybePrompt,forget,loadRoomPortraits,rememberRoom,rememberLiveSeats,seat,name:nameMarkup,initial,refreshNames,
     member:id=>imageMarkup(userPortrait(id),'room-avatar-image')
   })
 })()
