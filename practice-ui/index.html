@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18382f">
+<title>誰與爭鋒｜手癢就來摸</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif;color:#42384b;background:#faf4fa;--ink:#392e40;--cream:#fff4d9;--gold:#e6bd75;--lilac:#d4b4e5;--jade:#27574a}
+*{box-sizing:border-box}body{margin:0;padding:16px 12px 32px}.wrap{max-width:560px;margin:auto}
+header{text-align:center;padding:10px}h1{font-size:24px;margin:5px}h2{margin:0 0 12px}small,.muted{color:#786c80}
+.panel{background:#fff;border:1px solid #ead9eb;border-radius:18px;padding:15px;margin:12px 0;box-shadow:0 4px 14px #59456810}
+.players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.player{border-radius:12px;padding:10px;background:#f7f1f8;overflow-wrap:anywhere}
+button,input,summary{font:inherit}button,input{border-radius:12px;padding:10px;border:1px solid #d7c4d9}button,summary{cursor:pointer}
+button{background:#ead4f0;color:#413149;font-weight:650}button:disabled{opacity:.43;cursor:not-allowed}button.primary{background:#745080;color:white}input{width:100%;background:#fff}
+:focus-visible{outline:2px solid #f9c566;outline-offset:2px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.status{min-height:1.25em;font-size:13px}.error{color:#a5284d}.hidden{display:none!important}.tag{background:#f4e4f8;padding:3px 8px;border-radius:10px}footer{text-align:center;font-size:12px;color:#786c80;padding:12px}
+body.playing{padding:0;overflow:hidden;background:#201923;color:var(--cream)}
+.playing .wrap{max-width:none}.playing #masthead,.playing #footer{display:none}
+.playing #notice{position:fixed;z-index:8;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:20px;background:#372842;color:#fff4d9;text-align:center;max-width:78vw;pointer-events:none}
+.playing #notice:empty{display:none}.playing #notice.error{background:#682b42;color:#fff4e8}
+.game{height:100vh;height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:4px;padding:4px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 0,#49374e,#201923 76%)}
+.game-bar{position:relative;z-index:4;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:0 5px;min-height:34px}
+.brand{display:flex;align-items:center;gap:7px;min-width:0;text-align:left}.brand strong{font-size:clamp(12px,2.2vw,19px);letter-spacing:.05em;white-space:nowrap}.brand .subtitle{font-size:10px;color:#e2c9e5;white-space:nowrap}
+.round-chip{font-size:clamp(11px,1.9vw,15px);font-weight:750;color:#f8dca7;border:1px solid #9b795b;border-radius:40px;padding:4px 12px;white-space:nowrap}
+.table-tools{justify-self:end}.table-tools>summary{list-style:none;display:grid;place-content:center;min-width:42px;min-height:34px;padding:0 8px;border:1px solid #9f81a7;border-radius:13px;font-weight:700;font-size:12px;color:#f5e6fa;background:#493953}.table-tools>summary::-webkit-details-marker{display:none}
+.tools-popover{position:absolute;right:5px;top:100%;width:min(345px,90vw);max-height:60vh;overflow:auto;padding:12px;border:1px solid #a68bb0;border-radius:14px;background:#2e2439;box-shadow:0 12px 30px #140d17a0}.tools-popover h3{margin:0 0 6px;font-size:15px}.tools-popover p{font-size:13px;color:#f3deed;margin:8px 0}.tools-popover button{padding:7px 9px;font-size:12px}
+.felt{position:relative;isolation:isolate;min-height:0;border:clamp(3px,1vw,9px) solid #976f90;border-radius:clamp(16px,4vh,38px);box-shadow:inset 0 0 0 2px #e0b2b882,inset 0 8px 22px #061a16a3,0 2px 6px #160e1f;background:radial-gradient(ellipse at 50% 43%,#397263 0,#27574a 49%,#153c31 100%);overflow:hidden}
+.felt::before{content:"";pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(120deg,#fff0 0 3px,#fffa 3px 4px);opacity:.037}
+.table-seats,.rivers,.melds{position:absolute;inset:0;pointer-events:none}
+.seat{position:absolute;display:grid;gap:3px;justify-items:center}
+.seat.opposite{top:3px;left:50%;transform:translateX(-50%);max-width:63%}
+.seat.left,.seat.right{top:50%;transform:translateY(-50%);grid-template-columns:auto auto;align-items:center}
+.seat.left{left:5px}.seat.right{right:5px}.seat.right .seat-badge{order:2}
+.seat.self{bottom:4px;left:5px;max-width:22%;justify-items:start}
+.seat-badge{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;padding:2px 6px 2px 3px;border:1px solid #b894a7;border-radius:18px;background:#392e44;color:#fff0d8;font-size:clamp(9px,1.8vw,13px);line-height:1.3;white-space:nowrap}
+.seat-badge.turn{border-color:#ffe49b;box-shadow:0 0 0 1px #ffd986,0 0 10px #fdde898c;background:#684e36}.seat-badge.offline{border-style:dashed;color:#edd0d6}
+.seat-wind{display:grid;place-content:center;flex:none;width:21px;height:21px;border-radius:50%;color:#38293c;background:linear-gradient(#fff5d6,#dcb98b);font-weight:850}.seat-name{overflow:hidden;text-overflow:ellipsis;max-width:9em}.seat.left .seat-name,.seat.right .seat-name{max-width:6em}.seat-flag{color:#ffd58e;font-size:9px}
+.backs{display:flex;justify-content:center;gap:2px}.backs i{display:block;width:clamp(6px,1.65vw,15px);height:clamp(8px,2.9vh,18px);border-radius:2px;background:linear-gradient(135deg,#ac82b7,#694c7f);border:1px solid #e5c8e0;box-shadow:0 1px 0 #181523}
+.left .backs,.right .backs{flex-direction:column}.left .backs i,.right .backs i{width:clamp(7px,2vw,19px);height:clamp(3px,1.65vh,11px)}
+.table-status{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(33%,255px);padding:5px 7px;color:#ffeed1;text-align:center;background:#21483dea;border:1px solid #c8a278;border-radius:15px;box-shadow:0 3px 10px #142b24;pointer-events:none}
+.table-status strong,.table-status small{display:block}.table-status strong{font-size:clamp(10px,2vw,15px);line-height:1.15;overflow-wrap:anywhere}.table-status small{color:#f6dba8;font-size:clamp(8px,1.6vw,11px);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.river{position:absolute;display:grid;grid-template-columns:repeat(var(--river-cols,8),minmax(0,1fr));gap:2px;align-content:start;justify-content:center;max-height:28%;overflow:hidden}.river.opposite,.river.self{left:50%;transform:translateX(-50%);width:min(34%,245px)}.river.opposite{top:22%;max-height:22%;align-content:start}.river.self{bottom:7%;max-height:23%}.river.left,.river.right{top:50%;transform:translateY(-50%);width:min(18%,145px);max-height:48%;grid-template-columns:repeat(var(--side-cols,4),minmax(0,1fr))}.river.left{left:13%}.river.right{right:13%}
+.tile{position:relative;display:grid;place-items:center;min-width:0;padding:0;line-height:1;aspect-ratio:.70;border:1px solid #dfc59b;border-radius:clamp(3px,1vw,8px);color:#262e4f;background:linear-gradient(150deg,#fffaeb,#eedbb8);box-shadow:inset 0 1px 1px #fff,0 2px 0 #ab8963}
+.tile.kong-back{background:linear-gradient(145deg,#a885b1,#6b4d84);border-color:#e0c2e2;box-shadow:0 1px 0 #4c3657}.tile-mark{display:grid;place-items:center;width:95%;height:88%;pointer-events:none;font-size:inherit}.tile-wan{display:grid;place-content:center;justify-items:center;gap:1px;line-height:1}.tile-wan b{color:#ad3440;font-size:.73em}.tile-honor.red{color:#a82b3d}.tile-honor.green{color:#186e4a}.tile-honor.white{display:block;width:62%;height:68%;border:double max(2px,.13em) #263e62;border-radius:13%}
+.pipboard{position:relative;width:75%;height:76%}.pipboard i{position:absolute;width:34%;height:25%;transform:translate(-50%,-50%);border-radius:50%;border:1px solid currentColor;background:radial-gradient(circle,var(--tile-ink) 0 21%,#f9edcf 26% 42%,var(--tile-ink) 45% 100%);color:var(--tile-ink);--tile-ink:#213b68}
+.pipboard i.red{--tile-ink:#b73340}.pipboard i.green{--tile-ink:#25634a}.bamboo i{width:18%;height:24%;border-radius:2px;background:linear-gradient(to bottom,currentColor 0 42%,#f4e4bb 43% 54%,currentColor 55%);--tile-ink:#187154}
+.pipboard.single i{width:67%;height:46%}.bamboo.single i{width:29%;height:55%}
+.discard-tile{width:100%;max-height:clamp(11px,5.9vh,28px);font-size:clamp(8px,2.55vh,16px);border-radius:3px;box-shadow:0 1px 0 #967a56}.discard-tile.latest{outline:1px solid #ffc76e;z-index:1}
+.meldstrip{position:absolute;display:flex;flex-wrap:wrap;gap:4px;max-width:38%;max-height:21%;overflow:hidden}.meldstrip.opposite{top:17%;right:9%}.meldstrip.left{bottom:6%;left:4%}.meldstrip.right{top:15%;right:4%}.meldstrip.self{bottom:3%;right:5%}
+.meldgroup{display:flex;gap:1px}.meldgroup .tile{width:clamp(9px,2.4vw,19px);font-size:clamp(7px,1.65vw,12px);border-radius:3px}
+.rack{display:grid;align-items:center;justify-items:center;gap:3px;min-width:0}.hand{width:min(100%,calc(var(--hand-count,17)*43px));display:grid;grid-template-columns:repeat(var(--hand-count,17),minmax(0,1fr));gap:2px;align-items:end}
+.hand .tile{width:100%;height:clamp(31px,16.5vh,59px);aspect-ratio:auto;font-size:clamp(10px,3.8vh,24px);font-weight:860;transition:transform .14s ease,box-shadow .14s ease;touch-action:manipulation;user-select:none}
+.hand .tile:disabled{opacity:.92;filter:saturate(.78)}.hand .tile.selected{z-index:1;transform:translateY(-3px);box-shadow:0 0 0 2px #ffce78,0 3px 0 #ad825d;filter:none}.hand .tile.drawn{width:88%;justify-self:end;border-color:#d3a56e}
+.actionbar{display:flex;justify-content:center;align-items:center;gap:5px;width:100%;min-height:30px;padding:1px 0;flex-wrap:wrap}
+.actionbar button{padding:4px 8px;min-height:28px;border-radius:8px;background:linear-gradient(#e0c8ee,#bc96cf);font-size:clamp(11px,2vw,14px);line-height:1.2;border-color:#e9c9f2}
+.actionbar button.confirm-discard{background:linear-gradient(#ffe0a9,#dfab63);border-color:#fbd799}.actionbar .hint{color:#ead6eb;font-size:clamp(10px,1.8vw,12px)}
+.dialog-layer{position:fixed;inset:0;z-index:7;background:#17101ec0;display:grid;place-items:center;padding:8px}
+.dialog-layer>.panel{width:min(95%,430px);max-height:85vh;overflow:auto;color:var(--ink);margin:0}.dialog-layer h3{margin:0 0 6px}.dialog-layer p{margin:6px 0}.dialog-layer .row{gap:5px}.dialog-layer button{font-size:13px}.dialog-layer input{max-width:110px}
+.rotate-hint{display:none}.tile.just-drawn{animation:draw-in .23s ease-out both}.tile.just-discarded{animation:land .22s ease-out both}
+@keyframes draw-in{from{opacity:.45;translate:10px -7px}to{opacity:1;translate:0 0}}@keyframes land{from{opacity:.5;transform:translateY(7px) scale(1.12)}to{opacity:1;transform:none}}
+@media (orientation:portrait){.game{grid-template-rows:auto minmax(0,1fr) auto;gap:7px}.brand .subtitle{display:none}.rotate-hint{display:inline}.table-seats .left{left:3px}.table-seats .right{right:3px}.seat.left,.seat.right{grid-template-columns:1fr}.seat.right .seat-badge{order:0}.river.left{left:18%}.river.right{right:18%}.hand{grid-template-columns:repeat(9,minmax(0,1fr));row-gap:5px}.hand .tile{height:clamp(32px,7.5vh,61px);font-size:clamp(11px,4.35vw,20px)}.table-status{width:32%;padding:5px 3px}}
+@media (orientation:landscape) and (max-height:380px){.game{gap:2px}.table-tools>summary{min-height:29px}.game-bar{min-height:29px}.seat-wind{width:18px;height:18px}.actionbar{min-height:26px}.actionbar button{min-height:25px}.seat.opposite{top:2px}.seat.self{bottom:3px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.seat-portrait{width:clamp(22px,5vh,38px);height:clamp(22px,5vh,38px);object-fit:cover;border-radius:50%;flex:none}.practice-back{color:inherit;font-weight:750}.tools-popover .practice-back{color:#fff4d9}
+#joinPanel .row{display:grid;gap:10px}
+#joinPanel input,#joinPanel button{width:100%;min-height:44px}
+#joinPanel button:disabled{opacity:.65}
+#notice:empty{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header id="masthead"><h1>手癢就來摸</h1><small>誰與爭鋒｜四人練習，不計入正式戰績</small></header>
+<a href="/" id="practiceBack" class="practice-back">返回誰與爭鋒</a>
+<div id="notice" role="status" aria-live="polite" class="status"></div>
+<section id="joinPanel" class="panel">
+<h2>手癢了，開摸！</h2>
+<p id="roomHint" class="muted">正在連上房間…</p>
+<p id="tableModeHint" class="muted">若一直停在這裡，請返回房間再進入。</p>
+<div class="row"><input id="name" aria-label="練習暱稱" maxlength="32" placeholder="輸入練習暱稱" autocomplete="nickname"><button id="join" class="primary" type="button" disabled>加入等待室</button></div>
+</section>
+<section id="lobby" class="panel hidden">
+<h2>等待室 <span id="count" class="tag"></span></h2><div id="players" class="players"></div>
+<p id="identity" class="muted"></p>
+<div class="row" id="lobbyTools"><button id="reconnect" class="hidden">重新連線</button><button id="leave" class="hidden">離開等待室</button><button id="reset" class="hidden">清除此裝置的練習身分</button></div>
+<button id="ready" class="primary hidden">準備</button>
+</section>
+<section id="finalPanel" class="panel hidden" aria-live="polite">
+<h2>本場練習已結束</h2><p class="muted">四圈完成｜僅供練習，不寫入正式戰績</p><div id="finalSummary"></div><p id="finalHands" class="muted"></p><p id="nextMatchStatus" class="muted" aria-live="polite"></p><button id="nextMatch" type="button" class="primary">再打一將</button>
+</section>
+<section id="game" class="game hidden" aria-label="練習牌桌">
+<div class="game-bar">
+<div class="brand"><strong>手癢就來摸</strong><span class="subtitle">誰與爭鋒・練習桌</span></div>
+<div id="round" class="round-chip">東一局</div>
+<details id="tableTools" class="table-tools"><summary>選項</summary>
+<div class="tools-popover"><a href="/" id="practiceTableBack" class="practice-back hidden">返回誰與爭鋒</a><div id="tableToolActions" class="row"></div>
+<section id="abortPanel" class="hidden" aria-live="polite"><h3>斷線中止協議</h3><p id="abortInfo"></p><div id="abortActions" class="row"></div><p>有玩家離線達 3 分鐘才能提出，須四人一致同意。</p></section></div>
+</details>
+</div>
+<div class="felt">
+<div id="tableSeats" class="table-seats" aria-label="四家座位"></div>
+<div id="rivers" class="rivers" aria-label="各家棄牌"></div>
+<div id="melds" class="melds" aria-label="公開副露"></div>
+<div class="table-status"><strong id="turn" aria-live="polite"></strong><small id="remaining"></small><small id="phase"></small></div>
+</div>
+<div class="rack"><div id="hand" class="hand" aria-label="我的手牌"></div><div id="claims" class="actionbar" aria-label="出牌與宣告"></div></div>
+<div id="settlementPanel" class="dialog-layer hidden"><section class="panel" role="dialog" aria-modal="true" aria-labelledby="settlementTitle">
+<h3 id="settlementTitle">胡牌台數四人確認</h3><p id="settlementInfo" class="muted" aria-live="polite"></p><div id="settlementActions" class="row"></div><p class="muted">四人都確認台數後，才會結算練習分。</p></section></div>
+<div id="drawPanel" class="dialog-layer hidden"><section class="panel" role="dialog" aria-modal="true" aria-labelledby="drawTitle">
+<h3 id="drawTitle">流局四人決議</h3><p id="drawInfo" class="muted" aria-live="polite"></p><div id="drawActions" class="row"></div><p class="muted">流局是否連莊須四人一致同意，流局不扣分。</p></section></div>
+</section>
+<footer id="footer">本桌分數只供練習，不寫入正式戰績</footer>
+</div>
+<script defer src="/practice-ui/pilot-boot-1.js"></script>
+</body>
+</html>

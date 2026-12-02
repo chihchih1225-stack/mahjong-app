@@ -67,6 +67,7 @@
       if(getActiveGame()){tell('正式牌局仍在計分，請先回去完成本局。');return;}
       sessionStorage.setItem(key,JSON.stringify({roomId,memberToken:account.token,roomName:String(room.name||'').slice(0,64)}));
       stored=true;
+      try{localStorage.setItem('mahjong-practice-pilot-handoff-v1',JSON.stringify({roomId,userId:account.record.id,at:Date.now()}));}catch{}
       location.assign('/practice');
     }catch(e){
       if(stored)sessionStorage.removeItem(key);
