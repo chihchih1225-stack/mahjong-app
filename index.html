@@ -10335,6 +10335,9 @@ async function v37LoadSharedRoomHistory(roomId=currentRoomId,force=false){
         })),
         seriesId:rs.seat_map?._series_id||'',seriesIndex:Number(rs.seat_map?._series_index||0),seriesStartedAt:rs.seat_map?._series_started_at||'',
         place:rs.place||'',stake:rs.stake||'',mode:remoteHands.length?'detailed':'final',players,nets,hands,remote:true,
+        xpRecorderName:canonicalRoomPlayerName(byId[rs.seat_map?.[rs.seat_map?._recorder_wind]?.player_id],roomPlayers),
+        xpHandsComplete:Number(rs.hand_number||0)===remoteHands.length+1&&
+          remoteHands.every((h,i)=>Number(h.hand_number)===i+1),
         historyHasFinal:hasFinalBalances,historyNextHand:Number(rs.hand_number||0),
         historyAliases:(rs.players||[]).flatMap(id=>{
           const rp=byId[id],current=canonicalRoomPlayerName(rp,roomPlayers)
@@ -10387,12 +10390,12 @@ function v152RenderRanking(){
   if(level){
     const xp=v117AllTimeXpMap()
     const names=[...new Set(roomSessions(currentRoomId).flatMap(ss=>(ss.players||Object.keys(sessionNets(ss))).map(canonicalPlayerName).filter(Boolean)))]
-    rows=names.map(name=>({name,...(xp[name]||v117LevelInfo(0))})).sort((a,b)=>b.level-a.level||b.sessions-a.sessions||a.name.localeCompare(b.name,'zh-Hant'))
+    rows=names.map(name=>({name,...(xp[name]||v117LevelInfo(0))})).sort((a,b)=>b.xp-a.xp||a.name.localeCompare(b.name,'zh-Hant'))
   }
   const expanded=(v149RankingExpanded===true)
   const visible=expanded?rows:rows.slice(0,4)
   const moneyBody=visible.length?visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${playerNameHtml(x.name)}</b><div class="muted">${x.sessions} 將・勝率 ${((Number(x.sessionWins||0)/Math.max(1,Number(x.sessions||0)))*100).toFixed(1)}%・平均 ${money(Math.round(Number(x.net||0)/Math.max(1,Number(x.sessions||0))))}</div></div><div class="rank-money">${money(x.net)}</div></div>`).join(''):'這個期間還沒有牌局紀錄。'
-  const body=level?(visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${playerNameHtml(x.name)}</b><div class="muted">${x.title}・累積 ${x.sessions} 將</div></div><div class="v117-rank-level">Lv.${x.level}</div></div>`).join('')||'這個房間還沒有牌局紀錄。'):moneyBody
+  const body=level?(visible.map((x,i)=>`<div class="rank-row"><div class="rank-no">${i===0?'👑':i+1}</div><div><b>${playerNameHtml(x.name)}</b><div class="muted">${x.title}・${x.xp} XP・${x.sessions} 將</div></div><div class="v117-rank-level">Lv.${x.level}</div></div>`).join('')||'這個房間還沒有牌局紀錄。'):moneyBody
   box.innerHTML=`<div class="v117-ranking-switch"><button type="button" class="${level?'':'active'}" onclick="v117SetRankingMode('money')">輸贏排行</button><button type="button" class="${level?'active':''}" onclick="v117SetRankingMode('level')">等級排行</button></div>${body}`
   const extra=Math.max(0,rows.length-4)
   btn.hidden=extra===0
@@ -11175,7 +11178,7 @@ function saveCurrentSession(kind, finalValues){
       if(!Number.isNaN(d.getTime())) createdAt=d.toISOString()
     }
   }
-  const ss={id:makeId('session'),roomId:room.id,roomName:room.name,createdAt,startedAt:kind==='detailed'?(gameStartedAt||createdAt):createdAt,endedAt:kind==='detailed'?(gameEndedAt||new Date().toISOString()):'',tableNumber:Number(currentTableNumber||1),seatMap:kind==='detailed'?buildSeatMap(remoteRoomPlayerMap):{},seriesId:kind==='detailed'?(seriesId||''):'',seriesIndex:kind==='detailed'?Math.max(1,Number(seriesGameCount||0)+1):0,seriesStartedAt:kind==='detailed'?(seriesStartedAt||''):'',place:(document.getElementById('place').value||'').trim(),stake:selectedStake,mode:kind,players:[...P],nets,hands:kind==='detailed'?hands.map(h=>JSON.parse(JSON.stringify(h))):[]}
+  const ss={id:makeId('session'),roomId:room.id,roomName:room.name,createdAt,startedAt:kind==='detailed'?(gameStartedAt||createdAt):createdAt,endedAt:kind==='detailed'?(gameEndedAt||new Date().toISOString()):'',tableNumber:Number(currentTableNumber||1),seatMap:kind==='detailed'?buildSeatMap(remoteRoomPlayerMap):{},seriesId:kind==='detailed'?(seriesId||''):'',seriesIndex:kind==='detailed'?Math.max(1,Number(seriesGameCount||0)+1):0,seriesStartedAt:kind==='detailed'?(seriesStartedAt||''):'',place:(document.getElementById('place').value||'').trim(),stake:selectedStake,mode:kind,xpRecorderName:kind==='detailed'?recorderPlayer:'',players:[...P],nets,hands:kind==='detailed'?hands.map(h=>JSON.parse(JSON.stringify(h))):[]}
   appData.sessions.push(ss); sessionSaved=true; persistAppData()
   return ss
 }
@@ -11674,6 +11677,9 @@ async function openRoomMemberStats(userId,nickname){
   const ranking=aggregateSessions(filtered).sort((a,b)=>b.net-a.net)
   const stat=ranking.find(x=>x.name===name)||{name,net:0,sessions:0,wins:0,selfdraws:0,discards:0,discardWins:0,cleanSuit:0,mixedSuit:0,pongPong:0,handAppearances:0,maxWin:0,minWin:0}
   const rank=ranking.findIndex(x=>x.name===name)+1
+  const detailSessions=playerSs.filter(ss=>Array.isArray(ss.hands)&&ss.hands.length&&
+    (ss.players?.length?ss.players.map(canonicalPlayerName):Object.keys(sessionNets(ss))).includes(name)).length
+  const radar=v155PowerHtml(stat,playerSs,{minSessions:Math.max(3,Math.ceil(allSs.length*.10)),detailSessions})
   const winRate=stat.handAppearances?stat.wins/stat.handAppearances:0
   const selfRate=stat.handAppearances?stat.selfdraws/stat.handAppearances:0
   const discardRate=stat.handAppearances?stat.discards/stat.handAppearances:0
@@ -11697,7 +11703,7 @@ async function openRoomMemberStats(userId,nickname){
     return `<div class="member-history-row" data-session-id="${escapeHtml(ss.id)}" onclick="v124OpenMemberSessionDetail('${ss.id}',decodeURIComponent('${encodeURIComponent(userId||'')}'),decodeURIComponent('${encodeURIComponent(nickname||name||'')}'))" role="button" tabindex="0"><div class="toprow"><b>${d.toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'})}</b><span class="member-history-net" style="color:${net>=0?'var(--green)':'var(--red)'}">${money(net)}</span></div><div class="muted" style="margin-top:4px">${escapeHtml(ss.stake||'')}・📍 ${escapeHtml(String(ss.place||'').trim()||'未設定場地')}・點擊查看牌局 ›</div></div>`
   }).join('')||'<div class="muted">目前沒有參與過的歷史牌局。</div>'
   closeRoomMemberStats()
-  const modal=document.createElement('div');modal.id='roomMemberStatsModal';modal.className='modal member-stats-modal'
+  const modal=document.createElement('div');modal.id='roomMemberStatsModal';modal.className='modal member-stats-modal';modal.dataset.playerName=name
   modal.onclick=e=>{if(e.target===modal)closeRoomMemberStats()}
   modal.innerHTML=`<div class="modal-box member-stats-box"><div class="member-stats-sticky"><div class="toprow"><div><div class="muted">${escapeHtml(room?.name||'房間')}・個人戰績</div><div class="member-stats-title">${playerNameHtml(name,{source:'id',id:userId||''})}</div>${rank?`<span class="member-stats-rank">房間第 ${rank} 名</span>`:''}</div><button class="modal-close-round" onclick="closeRoomMemberStats()" aria-label="關閉">×</button></div></div>
     <div class="career-grid">
@@ -11710,11 +11716,13 @@ async function openRoomMemberStats(userId,nickname){
       <div class="career-stat"><div class="k">放槍率</div><div class="v">${(discardRate*100).toFixed(1)}%</div></div>
       <div class="career-stat"><div class="k">最高 / 最低單將</div><div class="v" style="font-size:16px">${money(best)} / ${money(worst)}</div></div>
     </div>
+    ${radar}
     <h3>📍 各場地戰績</h3><div style="padding:0 2px">${placeRows}${placeSummary}</div>
     <h3>🀄 特殊牌型</h3><div class="member-pattern-grid"><div class="member-pattern-stat">清一色<b>${stat.cleanSuit||0}</b></div><div class="member-pattern-stat">混一色<b>${stat.mixedSuit||0}</b></div><div class="member-pattern-stat">碰碰胡<b>${stat.pongPong||0}</b></div><div class="member-pattern-stat">小三元<b>${stat.smallThree||0}</b></div><div class="member-pattern-stat">大三元<b>${stat.bigThree||0}</b></div><div class="member-pattern-stat">四暗刻<b>${stat.fourConcealed||0}</b></div><div class="member-pattern-stat">五暗刻<b>${stat.fiveConcealed||0}</b></div><div class="member-pattern-stat">MIGI<b>${stat.migi||0}</b></div></div>
     <h3>📈 在這個房間的戰績走勢</h3><div class="trend-chart">${v40SinglePlayerTrendHtml(playerSs,name)}</div>
     <h3>🗂️ 參與過的歷史牌局</h3><div>${history}</div></div>`
   document.body.appendChild(modal)
+  v155BindPowerRadar(modal.querySelector('.v155-power-card'))
   modal.v188Refresh=async()=>{
     const y=modal.scrollTop,section=modal.querySelector('.v119-history-section')
     const open=section?.classList.contains('open'),more=section?.classList.contains('show-all')
@@ -13543,35 +13551,79 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 */
 let v117RankingMode='money'
 const growthTitles=['初次入座','牌桌新秀','熟面孔','牌桌老班底','牌桌熟手','牌桌達人']
-function v117LevelInfo(sessions){
-  const thresholds=[0,1,3,6,10,15]
-  const index=sessions>=15?5+Math.floor((sessions-15)/5):thresholds.findIndex(n=>n>sessions)-1
-  const start=thresholds[index]??15+(index-5)*5
-  const next=thresholds[index+1]??start+5
-  return {sessions,level:index+1,title:growthTitles[Math.min(index,5)],toNext:next-sessions,pct:(sessions-start)*100/(next-start)}
+const v117XpLabels={base:'完成結算',win:'胡牌',selfdraw:'自摸加成',defense:'防守',positive:'結算正分',first:'結算第一',pattern:'特殊牌型',recorder:'記錄者',cap:'單將上限調整'}
+const v117XpPatterns=new Set(['清一色','混一色','碰碰胡','小三元','大三元','四暗刻','五暗刻','MIGI'])
+function v117LevelInfo(xp=0,sessions=0){
+  const level=1+Math.floor(xp/100),pct=xp%100
+  return {xp,sessions,level,title:growthTitles[Math.min(level-1,growthTitles.length-1)],toNext:100-pct,pct}
+}
+function v117SessionXp(ss){
+  if(!ss||ss.practice||ss.isPractice||ss.mode==='practice'||ss.type==='practice'||(ss.status&&ss.status!=='completed'))return new Map()
+  const hands=Array.isArray(ss.hands)?ss.hands:[]
+  const nets=sessionNets(ss), settled=Object.keys(nets)
+  if(!hands.length&&!settled.length)return new Map()
+  const seated=new Set((ss.players?.length?ss.players:settled).map(canonicalPlayerName).filter(Boolean))
+  const participants=new Set([...seated,...settled])
+  const max=Math.max(0,...Object.values(nets))
+  const recorder=canonicalPlayerName(ss.xpRecorderName||ss.cashflowSeatNames?.[ss.seatMap?._recorder_wind]||'')
+  const validWin=h=>['胡牌','自摸'].includes(h.result)
+  const defenseKnown=hands.length>0&&ss.xpHandsComplete!==false&&!ss.historyUnverifiedRepeats&&hands.every(h=>
+    h.result==='流局'||h.result==='詐胡'||(validWin(h)&&seated.has(canonicalPlayerName(h.winner))&&
+      (h.result==='自摸'||seated.has(canonicalPlayerName(h.discarder)))))
+  return new Map([...participants].map(name=>{
+    const memberHands=seated.has(name)?hands:[]
+    const wins=memberHands.filter(h=>validWin(h)&&canonicalPlayerName(h.winner)===name)
+    const discards=memberHands.filter(h=>h.result==='胡牌'&&canonicalPlayerName(h.discarder)===name).length
+    const result={
+      base:40,win:Math.min(16,wins.length*4),
+      selfdraw:Math.min(12,wins.filter(h=>h.result==='自摸').length*6),
+      defense:defenseKnown&&seated.has(name)?(discards===0?12:discards===1?6:0):0,
+      positive:nets[name]>0?8:0,
+      first:nets[name]>0&&nets[name]===max&&seated.size>=2&&[...seated].every(p=>Object.hasOwn(nets,p))?8:0,
+      pattern:Math.min(12,wins.filter(h=>Array.isArray(h.patterns)&&h.patterns.some(p=>v117XpPatterns.has(String(p).toUpperCase()))).length*6),
+      recorder:recorder===name&&seated.has(name)?8:0
+    }
+    const sum=Object.values(result).reduce((a,b)=>a+b,0),xp=Math.min(90,sum)
+    if(sum>xp)result.cap=xp-sum
+    return [name,{xp,result}]
+  }))
 }
 function v117BuildXpMap(sessions){
-  const counts=new Map()
+  const counts=new Map(),seen=new Map()
   for(const ss of sessions){
-    const nets=sessionNets(ss)
-    if(!ss.hands?.length&&!(ss.mode==='final'&&Object.values(nets).some(n=>n!==0)))continue
-    const names=new Set([...(ss.players||[]),...Object.keys(nets)].map(canonicalPlayerName).filter(Boolean))
-    for(const n of names)counts.set(n,(counts.get(n)||0)+1)
+    if(ss?.id){
+      let ids=seen.get(ss.roomId)
+      if(!ids)seen.set(ss.roomId,ids=new Set())
+      if(ids.has(ss.id))continue
+      ids.add(ss.id)
+    }
+    for(const [name,entry] of v117SessionXp(ss)){
+      const x=counts.get(name)||{xp:0,sessions:0}
+      x.xp+=entry.xp;x.sessions++
+      counts.set(name,x)
+    }
   }
-  return Object.fromEntries([...counts].map(([n,count])=>[n,v117LevelInfo(count)]))
+  return Object.fromEntries([...counts].map(([name,x])=>[name,v117LevelInfo(x.xp,x.sessions)]))
 }
 function v117AllTimeXpMap(){return v117BuildXpMap(appData?.sessions||[])}
 function v117LevelPill(name,map){
   const x=(map||v117AllTimeXpMap())[canonicalPlayerName(name)]||v117LevelInfo(0)
-  return `<span class="v117-level-pill" title="${x.title}・累積 ${x.sessions} 將">Lv.${x.level}</span>`
+  return `<span class="v117-level-pill" title="${x.title}・累積 ${x.xp} XP、${x.sessions} 將">Lv.${x.level}</span>`
 }
 function v117RulesHtml(){
-  return '<button type="button" class="v117-rule-toggle" onclick="v117ToggleRules(this)"><span>等級說明</span><span>⌄</span></button><div class="v117-rule-body">每結算一將，參與的人都累積一將，輸贏都算。第 1、3、6 將依序成為牌桌新秀、熟面孔、牌桌老班底。第 10、15 將再升級，之後每 5 將升一級。</div>'
+  return '<button type="button" class="v117-rule-toggle" onclick="v117ToggleRules(this)"><span>等級說明</span><span>⌄</span></button><div class="v117-rule-body"><b>從第一筆正式牌局統一重算。每 100 XP 升一級，餘分帶到下一級。</b><div class="v117-rule-grid"><span>完成一將</span><b>+40</b><span>胡牌（含自摸）</span><b>每把 +4，最多 +16</b><span>自摸額外加分</span><b>每把 +6，最多 +12</b><span>整將放槍 0 次／1 次</span><b>+12／+6，擇一</b><span>結算正分</span><b>+8</b><span>正分最高（同分並列）</span><b>再 +8</b><span>登記特殊牌型</span><b>每把 +6，最多 +12</b><span>有紀錄的記錄者</span><b>+8</b></div><p>每將最多 90 XP，輸牌不扣分。只有結算的舊牌局不補猜逐把加分，結算不完整不判第一，逐把不完整不判防守。練習局不算。</p><p>等級依目前已載入的各房正式牌局累積，不受眼前的日期與場地篩選影響，與戰力圖無關。</p></div>'
 }
 function v117ToggleRules(btn){const body=btn?.nextElementSibling;if(!body)return;body.classList.toggle('open');const s=btn.querySelector('span:last-child');if(s)s.textContent=body.classList.contains('open')?'⌃':'⌄'}
 function v117LevelCardHtml(name){
-  const x=v117AllTimeXpMap()[canonicalPlayerName(name)]||v117LevelInfo(0)
-  return `<div class="v117-level-card"><div class="v117-level-head"><b>${x.title}・Lv.${x.level}</b><span>累積 ${x.sessions} 將</span></div><div class="v117-xpbar"><span style="width:${x.pct}%"></span></div><div>再打 ${x.toNext} 將就升級</div>${v117RulesHtml()}</div>`
+  const canonical=canonicalPlayerName(name)
+  const x=v117AllTimeXpMap()[canonical]||v117LevelInfo(0)
+  const oldCount=(appData?.sessions||[]).filter(ss=>{
+    const nets=sessionNets(ss)
+    return (ss.hands?.length||(ss.mode==='final'&&Object.values(nets).some(n=>n!==0)))&&
+      ([...(ss.players||[]),...Object.keys(nets)]).some(n=>canonicalPlayerName(n)===canonical)
+  }).length
+  const oldLevel=oldCount>=15?6+Math.floor((oldCount-15)/5):[0,1,3,6,10].filter(n=>n<=oldCount).length
+  return `<div class="v117-level-card"><div class="v117-level-head"><b>${x.title}・Lv.${x.level}</b><span>累積 ${x.xp} XP・${x.sessions} 將</span></div><div class="v117-xpbar"><span style="width:${x.pct}%"></span></div><div>距離升級還差 ${x.toNext} XP</div><div class="v117-xptext">改版對照：舊 Lv.${oldLevel} → 新 Lv.${x.level}（同一批已載入的牌局）</div>${v117RulesHtml()}</div>`
 }
 
 
@@ -13587,8 +13639,8 @@ syncCurrentRoomMembers=async function(){
 /* 個人戰績：等級卡放在姓名下方，規則預設收起。 */
 const v117OldOpenRoomMemberStats=openRoomMemberStats
 openRoomMemberStats=async function(){
-  const args=[...arguments],name=canonicalPlayerName(args[1]||'');await v117OldOpenRoomMemberStats.apply(this,args)
-  const box=document.querySelector('#roomMemberStatsModal .member-stats-box'),sticky=box?.querySelector('.member-stats-sticky');if(box&&sticky&&!box.querySelector('.v117-level-card'))sticky.insertAdjacentHTML('afterend',v117LevelCardHtml(name))
+  const args=[...arguments];await v117OldOpenRoomMemberStats.apply(this,args)
+  const box=document.querySelector('#roomMemberStatsModal .member-stats-box'),sticky=box?.querySelector('.member-stats-sticky');if(box&&sticky&&!box.querySelector('.v117-level-card'))sticky.insertAdjacentHTML('afterend',v117LevelCardHtml(box.closest('.member-stats-modal')?.dataset.playerName||args[1]||''))
 }
 
 
@@ -13609,7 +13661,7 @@ function v117RenderRanking(){v152RenderRanking()}
 .v118-xp-name{display:flex;align-items:center;gap:7px;min-width:0}.v118-xp-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.v118-xp-gain{font-size:16px;font-weight:950;color:#6658a0;white-space:nowrap}.v118-xp-sub{font-size:10px;color:#7d7587;font-weight:800;margin-top:2px}.v118-levelup{display:inline-flex;margin-left:5px;padding:2px 6px;border-radius:999px;background:#fff0b8;color:#8a6a16;font-size:9px;font-weight:950}
 </style>
 <script id="v118-xp-settlement-runtime">
-/* ===== V118：單將 / 連打結束顯示 XP；不改 V117 XP 規則 ===== */
+/* ===== V118：單將 / 連打結束顯示 XP 與加分明細 ===== */
 let v118LastSavedSessionId=''
 const v118OldSaveCurrentSession=saveCurrentSession
 saveCurrentSession=function(){
@@ -13623,16 +13675,27 @@ function v118MapWithout(ids=[]){
 }
 function v118XpRowsForIds(ids=[],players=[]){
   const after=v117AllTimeXpMap(), before=v118MapWithout(ids)
-  return (players||[]).map(raw=>{
-    const name=canonicalPlayerName(raw), a=after[name]||Object.assign({xp:0},v117LevelInfo(0)), b=before[name]||Object.assign({xp:0},v117LevelInfo(0))
-    return {name,gain:Math.max(0,a.sessions-b.sessions),before:b,after:a}
-  })
+  const selected=new Set(ids),breakdown=new Map()
+  const seen=new Set()
+  for(const ss of appData?.sessions||[]){
+    if(!selected.has(ss.id)||seen.has(ss.id))continue
+    seen.add(ss.id)
+    for(const [name,{result}] of v117SessionXp(ss)){
+      if(!breakdown.has(name))breakdown.set(name,{})
+      const lines=breakdown.get(name)
+      for(const [key,n] of Object.entries(result))lines[key]=(lines[key]||0)+n
+    }
+  }
+  return [...new Set((players||[]).map(canonicalPlayerName))].map(name=>{
+    const a=after[name]||v117LevelInfo(),b=before[name]||v117LevelInfo()
+    return {name,gain:a.xp-b.xp,before:b,after:a,lines:breakdown.get(name)||{}}
+  }).filter(row=>row.gain>0)
 }
 function v118XpBlock(rows,title='牌桌成長'){
   if(!rows?.length)return ''
   return `<div class="v118-xp-wrap"><div class="v118-xp-head"><b>✨ ${escapeHtml(title)}</b><span class="muted">依實際牌局計算</span></div><div class="v118-xp-list">${rows.map(x=>{
     const up=Number(x.after.level||1)>Number(x.before.level||1)
-    return `<div class="v118-xp-row"><div class="v118-xp-name">${v117LevelPill(x.name,{[x.name]:x.after})}<div><b>${escapeHtml(x.name)}</b><div class="v118-xp-sub">${x.after.title}・再打 ${x.after.toNext} 將就升級${up?'<span class="v118-levelup">升級</span>':''}</div></div></div><div class="v118-xp-gain">+${x.gain} 將</div></div>`
+    return `<div class="v118-xp-row"><div class="v118-xp-name">${v117LevelPill(x.name,{[x.name]:x.after})}<div><b>${escapeHtml(x.name)}</b><div class="v118-xp-sub">${x.after.title}・距離升級還差 ${x.after.toNext} XP${up?'<span class="v118-levelup">升級</span>':''}</div><div class="v118-xp-sub">${Object.entries(x.lines).filter(([,n])=>n).map(([key,n])=>v117XpLabels[key]+' '+(n>0?'+':'')+n).join('・')}</div></div></div><div class="v118-xp-gain">+${x.gain} XP</div></div>`
   }).join('')}</div></div>`
 }
 function eveningHonorsHtml(sessions){
@@ -14314,19 +14377,6 @@ function v155BindPowerRadar(card){
     panel.querySelector('.v155-detail-method').textContent=btn.dataset.detailMethod
   })
 }
-function v155EnhanceMemberStats(){
-  const box=document.querySelector('#roomMemberStatsModal .member-stats-box');if(!box||box.querySelector('.v155-power-card'))return
-  const name=box.querySelector('.member-stats-title')?.textContent?.trim();if(!name)return
-  const playerSs=v188FilteredRoomSessions().filter(ss=>Object.prototype.hasOwnProperty.call(sessionNets(ss),name))
-  const stat=aggregateSessions(playerSs).find(x=>x.name===name)||{name,handAppearances:0,sessions:0}
-  const detailSessions=playerSs.filter(ss=>Array.isArray(ss.hands)&&ss.hands.length&&(ss.players?.length?ss.players:Object.keys(sessionNets(ss))).includes(name)).length
-  const minSessions=Math.max(3,Math.ceil((roomSessions(currentRoomId)?.length||0)*.10))
-  const grid=box.querySelector('.career-grid');if(!grid)return
-  grid.insertAdjacentHTML('afterend',v155PowerHtml(stat,playerSs,{minSessions,detailSessions}))
-  v155BindPowerRadar(grid.nextElementSibling)
-}
-const v155OldOpenRoomMemberStats=openRoomMemberStats
-openRoomMemberStats=async function(){const r=await v155OldOpenRoomMemberStats.apply(this,arguments);v155EnhanceMemberStats();return r}
 </script>
 
 
