@@ -724,12 +724,15 @@ input{
 
 
 .water.high{
-  background:linear-gradient(180deg,rgba(191,231,210,.42),rgba(158,210,182,.62));
+  background:linear-gradient(180deg,rgba(244,207,216,.40),rgba(233,176,190,.58));
 }
 
 
 .water.low{
-  background:linear-gradient(180deg,rgba(244,207,216,.40),rgba(233,176,190,.58));
+  background:linear-gradient(180deg,rgba(191,231,210,.42),rgba(158,210,182,.62));
+}
+.water.neutral{
+  background:linear-gradient(180deg,rgba(222,225,231,.30),rgba(192,198,208,.50));
 }
 
 
@@ -4579,6 +4582,7 @@ async function refreshCurrentPage(){
     renderHomeDashboard(); renderAccountHeader(); return
   }
   if(id==='game'){
+    if(liveViewerMode){await v205RefreshLiveViewer({manual:true});return}
     // 計分中的重新整理只重畫已儲存的本場狀態；不 reload、不清空尚未送出的選擇。
     renderGame(); return
   }
@@ -7623,23 +7627,26 @@ function getPlayerWind(player){
 
 
 
-function gameSeatCardsHtml(players,interactive){
+function gameSeatCardsHtml(players,interactive,viewerCounts=null){
   const maxBalance=Math.max(...players.map(p=>Number(balances[p]||0)))
   return players.map(player=>{
     // V86：直播同步瞬間即使某個舊名稱沒有對到，也先以 0 顯示，不能整頁炸掉。
     const net=Number(balances[player]||0)
     const height=getWaterHeight(net)
+    const c=viewerCounts?.[player]
+    const waterClass=net>0?'high':net<0?'low':'neutral'
     const selection=interactive?
       'data-player="'+escapeHtml(player)+'" onclick="handlePlayerCardClick(this.dataset.player)"':''
     const won=interactive&&winner===player, lost=interactive&&discarder===player
     return `
       <div class="player-card pos-${getTablePosition(player)} ${interactive?'selectable':''} ${player===dealer?'dealer-seat':''} ${net>=0?'balance-high':'balance-low'} ${net===maxBalance?'leader':''} ${won?'pick-winner':''} ${lost?'pick-discarder':''}"
         ${selection}>
-        <div class="water ${net>=0?'high':'low'}" style="height:${height}%"></div>
+        <div class="water ${waterClass}" style="height:${height}%"></div>
         <div class="player-content">
           <div class="player-wind">${getPlayerWind(player)}家${player===recorderPlayer?'<span class="recorder-tag">記錄者</span>':''}${won?`<span class="player-pick-tag win">${result==='詐胡'?'詐胡':result==='自摸'?'自摸':'胡牌'}</span>`:''}${lost?'<span class="player-pick-tag discard">放槍</span>':''}</div>
           <div class="player-name">${playerNameHtml(player,{source:interactive?'room':'live'})}${interactive&&roundLeaders.includes(player)?'<span class="leader-crown" title="目前局冠軍">👑</span>':''}${player===dealer?`<span class="dealer-seat-tag">${repeats>0?'莊・連'+repeats:'莊'}</span>`:''}</div>
           <div class="current-money">${net>=0?'+':''}$${net.toLocaleString()}</div>
+          ${c?`<div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div>`:''}
         </div>
       </div>`
   }).join('')
@@ -7648,7 +7655,7 @@ function renderLiveStats(){
   const playerCardsHtml=gameSeatCardsHtml(P,true)
   const liveSeatTable=document.getElementById('playerStats')
   const scoringSeatTable=document.getElementById('seatPicker')
-  if(liveSeatTable) liveSeatTable.innerHTML=playerCardsHtml
+  if(liveSeatTable) liveSeatTable.innerHTML=liveViewerMode?v32ViewerStatsHtml():playerCardsHtml
   if(scoringSeatTable) scoringSeatTable.innerHTML=playerCardsHtml
   renderMoneyPie()
   renderCashflowMatrix()
@@ -11482,15 +11489,8 @@ function v32ViewerStatsHtml(projected=document.getElementById('game')?.classList
   })
 
 
-  // 直播和觀眾投影都跟計分者使用同一個座位視角。
-  return seats.map((p,seatIndex)=>{
-    const c=counts[p]||{win:0,self:0,discard:0}
-    const n=Number(balances[p]||0)
-    const wind=winds[seatIndex]||''
-    const pos=getTablePosition(p)
-    const dealerTag=p===dealer?'<span class="viewer-dealer-tag">莊</span>':''
-    return `<div class="viewer-player-card pos-${pos} ${p===dealer?'dealer':''}"><div class="viewer-player-top"><span class="viewer-player-name"><span class="avatar-player-wind">${escapeHtml(wind)}家</span>${playerNameHtml(p,{source:'live'})}${dealerTag}</span><span class="viewer-player-money" style="color:${n>=0?'#6caa8b':'#cf7f91'}">${n>=0?'+':''}$${n.toLocaleString()}</span></div><div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div></div>`
-  }).join('')
+  // Use the same four water-level seat cards in portrait and projection.
+  return gameSeatCardsHtml(seats,false,counts)
 }
 function v187HandBalanceSnapshot(hand){
   const raw=hand?.balancesAfter||hand?.syncBalances||hand?.balances_after
@@ -11873,7 +11873,7 @@ async function v187FindNextLiveSession(previous){
     v195LiveCanList(s)&&v32SessionIsFresh(s))
   return matches.length===1?matches[0]:null
 }
-async function v32LoadLiveSession(sessionId,first=false){
+async function v32LoadLiveSession(sessionId,first=false,{force=false}={}){
   const generation=liveReadGeneration
   const ss=await pbRequest(`/api/collections/game_sessions/records/${encodeURIComponent(sessionId)}`)
   if(generation!==liveReadGeneration)return false
@@ -11883,7 +11883,7 @@ async function v32LoadLiveSession(sessionId,first=false){
       if(!v187LiveEndedAt)v187LiveEndedAt=now
       const next=await v187FindNextLiveSession(ss)
       if(generation!==liveReadGeneration)return false
-      if(next)return v32LoadLiveSession(next.id,first)
+      if(next)return v32LoadLiveSession(next.id,first,{force})
       if(!first&&now-v187LiveEndedAt<90000){
         v187ShowLiveBetween('本將已結束，等待是否繼續下一將…')
         return true
@@ -11903,7 +11903,7 @@ async function v32LoadLiveSession(sessionId,first=false){
   v187LiveEndedAt=0
   v187ShowLiveBetween(v32SessionIsFresh(ss)?'':V195_LIVE_WAIT)
   const prev=liveReadCache?.sessionId===sessionId?liveReadCache:null
-  const rosterNeedsRefresh=!prev||Date.now()-prev.rosterAt>60000||
+  const rosterNeedsRefresh=force||!prev||Date.now()-prev.rosterAt>60000||
     !(ss.players||[]).every(id=>prev.byId[id])||(ss.dealer&&!prev.byId[ss.dealer])
   const roomPlayers=rosterNeedsRefresh?await loadRoomPlayersList(ss.room):prev.players
   const byId=Object.fromEntries(roomPlayers.map(x=>[x.id,x]))
@@ -11917,11 +11917,11 @@ async function v32LoadLiveSession(sessionId,first=false){
   const signature=JSON.stringify([handsSignature,ss.room,ss.stake,ss.round,ss.recorder,ss.dealer,ss.dealer_repeats,ss.seat_map,ss.final_balances,relationNames,officialSeats])
   const seriesKey=ss.room+':'+(ss.seat_map?._series_id||'')+':'+ss.id
   const needSeries=v186PreviousSeriesKey!==seriesKey
-  if(prev?.signature===signature&&!needSeries){
+  if(!force&&prev?.signature===signature&&!needSeries){
     if(rosterNeedsRefresh)liveReadCache={...prev,players:roomPlayers,byId,rosterAt:Date.now()}
     return true
   }
-  const items=prev?.handsSignature===handsSignature?prev.items:await cloudHands(sessionId)
+  const items=!force&&prev?.handsSignature===handsSignature?prev.items:await cloudHands(sessionId)
   if(generation!==liveReadGeneration)return false
   if(needSeries){
     try{await v186LoadPreviousSeries(ss,byId,roomPlayers,generation)}catch(e){console.warn('之前各將的逐把紀錄暫時無法讀取',e)}
@@ -11974,6 +11974,28 @@ async function v32LoadLiveSession(sessionId,first=false){
 }
 
 
+let v205LiveRead=null
+async function v205RefreshLiveViewer({manual=false}={}){
+  const sessionId=v32ViewingSessionId,generation=liveReadGeneration
+  if(!sessionId||!liveViewerMode)return
+  if(v205LiveRead?.generation===generation)return v205LiveRead.promise
+  const tick={generation}
+  v205LiveRead=tick
+  const button=manual?document.querySelector('.utility-refresh'):null
+  if(button)button.disabled=true
+  tick.promise=Promise.resolve().then(async()=>{
+    if(generation!==liveReadGeneration||!liveViewerMode)return
+    try{await v32LoadLiveSession(sessionId,false,{force:manual})}
+    catch(e){
+      if(generation===liveReadGeneration&&liveViewerMode)v187ShowLiveBetween(manual?'暫時無法重新整理，已保留目前直播畫面。':V195_LIVE_WAIT)
+      console.warn('直播未能更新，保留上一畫面',e)
+    }
+  }).finally(()=>{
+    if(v205LiveRead===tick)v205LiveRead=null
+    if(button)button.disabled=false
+  })
+  return tick.promise
+}
 async function openLiveSession(sessionId){
   v52StopAllLiveRuntime()
   const generation=liveReadGeneration
@@ -11985,10 +12007,7 @@ async function openLiveSession(sessionId){
     if(!ok){returnToCurrentRoom();await uiAlert('這場牌局已經結束。','牌局已結束',{icon:'🏁'});return}
     const poll=async()=>{
       if(generation!==liveReadGeneration||!liveViewerMode||!v32ViewingSessionId)return
-      try{if(!document.hidden)await v32LoadLiveSession(v32ViewingSessionId,false)}catch(e){
-        if(generation===liveReadGeneration&&liveViewerMode)v187ShowLiveBetween(V195_LIVE_WAIT)
-        console.warn('直播未能更新，保留上一畫面',e)
-      }
+      if(!document.hidden)await v205RefreshLiveViewer()
       if(generation===liveReadGeneration&&liveViewerMode&&v32ViewingSessionId)
         v32LivePollTimer=setTimeout(poll,4000)
     }

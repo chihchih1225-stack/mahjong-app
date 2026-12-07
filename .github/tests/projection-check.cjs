@@ -110,6 +110,7 @@ async function check(page,url,html){
   const m=seatsOk(await state(page),['阿北','阿東','阿西','阿南'],true,wide);
   assert.equal(m.left.money,'+$1,200');
   assert.ok(m.left.dealer && m.left.water==='92%');
+  assert.match(await page.locator('#playerStats .pos-left .water').evaluate(el=>getComputedStyle(el).backgroundImage),/244, 207, 216/);
   await page.locator('#playerStats .pos-right').click();
   assert.equal(await page.evaluate(()=>winner),'阿西');
   const score=await page.locator('.projection-save-hand').boundingBox();
@@ -141,6 +142,34 @@ async function check(page,url,html){
   },fixtures);
   assert.equal((await page.evaluate(()=>window.liveAuditRequests)).length,1,'unchanged live match only fetches metadata');
   seatsOk(await state(page),['阿北','阿東','阿西','阿南'],false);
+  const water=async selector=>page.locator(selector).evaluate(el=>getComputedStyle(el).backgroundImage);
+  assert.match(await water('#playerStats .pos-left .water'),/244, 207, 216/);
+  assert.match(await water('#playerStats .pos-bottom .water'),/191, 231, 210/);
+  if(!wide){
+    assert.equal(await page.locator('#playerStats .player-card').count(),4);
+    assert.equal(await page.locator('#playerStats .player-card[onclick]').count(),0);
+    const before=await page.evaluate(()=>{
+      window.projectionFixture.session.final_balances={east:1400,south:-900,west:-500,north:0};
+      window.scrollTo(0,180);
+      return {y:window.scrollY,session:v32ViewingSessionId,projection:document.querySelector('#game').classList.contains('projection-mode')};
+    });
+    await page.evaluate(async()=>{await document.querySelector('.utility-refresh').click();await v205LiveRead?.promise});
+    assert.equal(await page.locator('#playerStats .pos-left .current-money').textContent(),'+$1,400');
+    const after=await page.evaluate(()=>({y:window.scrollY,session:v32ViewingSessionId,projection:document.querySelector('#game').classList.contains('projection-mode')}));
+    assert.deepEqual(after,before);
+    assert.equal(await page.locator('#playerStats .pos-top .water.neutral').count(),1);
+    assert.equal(await page.locator('#liveViewerBackBtn').isVisible(),true);
+    assert.equal(await page.locator('#v74LiveChatCard').count(),1);
+    assert.equal(await page.locator('#v186LiveHands').count(),1);
+    await page.evaluate(async()=>{
+      const old=pbRequest;
+      pbRequest=async()=>{throw Error('fixture network failure')};
+      try{await refreshCurrentPage()}finally{pbRequest=old}
+    });
+    assert.equal(await page.locator('#v187LiveBetween').isVisible(),true);
+    assert.equal(await page.locator('#playerStats .pos-left .current-money').textContent(),'+$1,400');
+    await page.evaluate(async mock=>{window.projectionFixture.session=mock;await refreshCurrentPage()},fixtures.session);
+  }
   await project(page,true,viewport);
   const vm=seatsOk(await state(page),['阿北','阿東','阿西','阿南'],false);
   await viewerPresentation(page,page.viewportSize());
