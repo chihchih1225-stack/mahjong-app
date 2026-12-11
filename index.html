@@ -9811,12 +9811,13 @@ function renderHomeDashboard(){
   renderResumeGameCard()
   const me=(appData.profile&&appData.profile.name)||''
   const pd=document.getElementById('profileNameDisplay'); if(pd) pd.textContent=(accountDisplayName(pbAuth?.record)||me||'尚未設定'); renderAccountHeader()
-  const all=aggregateSessions(appData.sessions)
+  // 首頁戰績與「我的房間」採用同一份房間清單，不清除本機留存的歷史。
+  const homeRoomIds=new Set(appData.rooms.map(r=>r.id))
+  const careerSessions=appData.sessions.filter(s=>homeRoomIds.has(s.roomId))
+  const all=aggregateSessions(careerSessions)
   const mine=all.find(x=>x.name===me)||{net:0,sessions:0,wins:0,selfdraws:0,discards:0}
   renderMyGoal(mine.net||0)
-  // 首頁所有統計一律直接從目前仍存在的 sessions 即時計算，避免刪除後沿用舊場數
-  const mySessions=(appData.sessions||[]).filter(s=>Object.prototype.hasOwnProperty.call(sessionNets(s),me))
-  const myDetailedSessions=mySessions.filter(s=>s.mode==='detailed' || (Array.isArray(s.hands)&&s.hands.length>0))
+  const mySessions=careerSessions.filter(s=>Object.prototype.hasOwnProperty.call(sessionNets(s),me))
   const now=new Date(), ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`
   const monthNet=mySessions.filter(s=>s.createdAt.slice(0,7)===ym).reduce((n,s)=>n+(sessionNets(s)[me]||0),0)
   const vals=mySessions.map(s=>sessionNets(s)[me]||0)
