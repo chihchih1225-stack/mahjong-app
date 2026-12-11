@@ -131,11 +131,20 @@ body.playing,.playing .game{background:#142c2a;color:#fff9e9}
 .hand .tile:disabled{filter:none}
 @media (orientation:landscape) and (max-height:450px){.hand .tile{height:clamp(38px,15vw,64px)}}
 @media (prefers-reduced-motion:reduce){.tile.just-drawn,.tile.just-discarded{animation:none}.hand .tile{transition:none}}
-#turnCue{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;z-index:8;padding:4px 12px;border-radius:999px;border:2px solid #f5e3a4;background:#fff2b9;color:#2e1c00;font-weight:900;font-size:clamp(13px,2.9vw,18px);line-height:1.2;white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px #0006}
-.rack{position:relative}
-#turnCue.hidden{display:none}
-#turnSeconds{font-variant-numeric:tabular-nums;background:#4a2b0a;color:white;padding:2px 7px;border-radius:999px}
+#turnCue{grid-column:1/-1;width:min(100%,430px);justify-self:center;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:28px;padding:3px 10px;border-radius:9px;background:#163d33;border:1px solid #80a99b;color:#f4f9e8;font-weight:800;font-size:clamp(13px,3.6vw,17px);line-height:1.2}
+#turnCue.is-own-turn{background:#fff2b9;border-color:#ffe387;color:#2e1c00}
+#turnCueText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#turnSeconds{flex:none;font-variant-numeric:tabular-nums;background:#4a2b0a;color:white;padding:2px 7px;border-radius:999px}
 #turnSeconds[hidden]{display:none}
+.tile-bamboo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.bamboo-face{width:78%;height:74%;display:grid;grid-auto-rows:minmax(0,1fr);gap:1px}
+.bamboo-row{display:flex;justify-content:space-evenly;gap:1px;align-items:stretch;min-height:0}
+.bamboo-stem{display:block;width:19%;max-width:7px;min-width:2px;border-radius:1px;background:linear-gradient(to bottom,#125b3d 0 38%,#83b77c 38% 55%,#125b3d 55%);box-shadow:inset 1px 0 #0e4733}
+.bamboo-face.single{width:57%;height:80%}
+.bamboo-face.single .bamboo-stem{width:32%;max-width:9px;background:linear-gradient(to bottom,#125b3d 0 27%,#83b77c 27% 36%,#125b3d 36% 67%,#83b77c 67% 76%,#125b3d 76%)}
+.bamboo-legend{font-size:clamp(8px,1.3vw,11px);color:#154936;font-weight:900;line-height:1}
+.discard-tile .bamboo-legend,.meldgroup .bamboo-legend{display:none}
+@media (orientation:landscape) and (max-height:400px){#turnCue{min-height:24px;padding-block:2px}}
 .seat-badge.turn{box-shadow:0 0 0 2px #fff0ad,0 3px 10px #0009;background:#fff0ad;color:#291902}
 .seat-badge .seat-playing{background:#4a2b0a;color:#fff;padding:1px 4px;border-radius:6px;font-size:9px;white-space:nowrap}
 </style>
@@ -170,14 +179,15 @@ body.playing,.playing .game{background:#142c2a;color:#fff9e9}
 <div class="tools-popover"><a href="/" id="practiceTableBack" class="practice-back hidden">返回誰與爭鋒</a><div id="tableToolActions" class="row"></div>
 <section id="abortPanel" class="hidden" aria-live="polite"><h3>斷線中止協議</h3><p id="abortInfo"></p><div id="abortActions" class="row"></div><p id="abortHelp">有玩家離線達 3 分鐘才能提出，須四人一致同意。</p></section></div>
 </details>
+<div id="turnCue" class="hidden"><span id="turnCueText" role="status"></span><span id="turnSeconds" aria-hidden="true" hidden></span></div>
 </div>
 <div class="felt">
 <div id="tableSeats" class="table-seats" aria-label="四家座位"></div>
 <div id="rivers" class="rivers" aria-label="各家棄牌"></div>
 <div id="melds" class="melds" aria-label="公開副露"></div>
-<div class="table-status"><strong id="turn" aria-live="polite"></strong><small id="remaining"></small><small id="phase"></small></div>
+<div class="table-status"><small id="remaining"></small><small id="phase"></small></div>
 </div>
-<div class="rack"><div id="turnCue" class="hidden"><span role="status">輪到你了</span><span id="turnSeconds" aria-hidden="true" hidden></span></div><div id="hand" class="hand" aria-label="我的手牌"></div><div id="claims" class="actionbar" aria-label="出牌與宣告"></div></div>
+<div class="rack"><div id="hand" class="hand" aria-label="我的手牌"></div><div id="claims" class="actionbar" aria-label="出牌與宣告"></div></div>
 <div id="settlementPanel" class="dialog-layer hidden"><section class="panel" role="dialog" aria-modal="true" aria-labelledby="settlementTitle">
 <h3 id="settlementTitle">胡牌台數四人確認</h3><p id="settlementInfo" class="muted" aria-live="polite"></p><div id="settlementActions" class="row"></div><p class="muted">四人都確認台數後，才會結算練習分。</p></section></div>
 <div id="drawPanel" class="dialog-layer hidden"><section class="panel" role="dialog" aria-modal="true" aria-labelledby="drawTitle">
@@ -185,6 +195,6 @@ body.playing,.playing .game{background:#142c2a;color:#fff9e9}
 </section>
 <footer id="footer">本桌分數只供練習，不寫入正式戰績</footer>
 </div>
-<script defer src="/practice-ui/pilot-boot-4.js"></script>
+<script defer src="/practice-ui/pilot-boot-5.js"></script>
 </body>
 </html>
