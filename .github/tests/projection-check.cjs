@@ -100,6 +100,78 @@ async function project(page,enter,landscapeViewport){
     if(document.querySelector('#game').classList.contains('projection-mode')!==wide)toggleProjectionMode()
   },enter)
 }
+
+async function compactPortraitSeats(page){
+  const original=page.viewportSize();
+  const style=await page.addStyleTag({content:readFileSync('avatar/account.css','utf8')});
+  try{
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      const state=await page.evaluate(()=>{
+        const root=document.getElementById('playerStats'),game=document.getElementById('game');
+        const original=root.innerHTML, rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,r:r.right,b:r.bottom}};
+        const cards=[...root.querySelectorAll(':scope > .player-card')];
+        const before=cards.map(c=>[c.querySelector('.current-money').textContent,c.querySelector('.water').className,c.querySelector('.water').style.height,getComputedStyle(c.querySelector('.water')).backgroundImage]);
+        try{
+          // Same portrait/nickname DOM emitted by account.js; no real account or network needed.
+          for(const card of cards){
+            const row=card.querySelector('.player-name'),tag=row.querySelector('.dealer-seat-tag');
+            const name=card.matches('.dealer-seat')||card.matches('.pos-bottom')?'姓名很長的測試牌手姓名':row.textContent.trim();
+            const wrap=document.createElement('span');wrap.className='avatar-player-name';
+            const circle=document.createElement('span');circle.className='avatar-player-circle';
+            const initial=document.createElement('span');initial.className='avatar-player-initial';initial.textContent='測';
+            const img=document.createElement('img');img.className='account-avatar-image avatar-player-image';
+            img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><circle cx="18" cy="18" r="18" fill="#f0cfdf"/></svg>');
+            const label=document.createElement('span');label.className='avatar-player-text';label.textContent=name;
+            circle.append(initial,img);wrap.append(circle,label);row.replaceChildren(wrap);
+            if(tag){tag.textContent='莊・連2';row.append(tag)}
+          }
+          const states=cards.map(c=>{
+            const row=c.querySelector('.player-name'),label=row.querySelector('.avatar-player-text'),circle=row.querySelector('.avatar-player-circle'),image=circle.querySelector('img'),tag=row.querySelector('.dealer-seat-tag'),wind=c.querySelector('.player-wind'),money=c.querySelector('.current-money');
+            return {pos:c.className.match(/pos-(top|left|right|bottom)/)[1],box:rect(c),row:rect(row),label:rect(label),circle:rect(circle),image:rect(image),tag:tag?rect(tag):null,wind:rect(wind),money:rect(money),
+              meta:getComputedStyle(c.querySelector('.viewer-player-meta')).display,
+              recorder:!!wind.querySelector('.recorder-tag'),labelOverflow:getComputedStyle(label).textOverflow,
+              moneyFits:money.scrollWidth<=money.clientWidth+1};
+          });
+          const after=cards.map(c=>[c.querySelector('.current-money').textContent,c.querySelector('.water').className,c.querySelector('.water').style.height,getComputedStyle(c.querySelector('.water')).backgroundImage]);
+          const scope=getComputedStyle(root).gridTemplateAreas;
+          const style=document.getElementById('mobile-live-seat-projection-parity-20261212');
+          const outside=(projection)=>{
+            const cls=game.className;
+            try{
+              game.classList.toggle('projection-mode',projection);
+              game.classList.toggle('live-viewer-mode',projection);
+              const sample=()=>[getComputedStyle(root).gridTemplateAreas,getComputedStyle(cards[0]).height,getComputedStyle(cards[0].querySelector('.player-name')).fontSize,getComputedStyle(cards[0].querySelector('.viewer-player-meta')).display];
+              const enabled=sample();style.sheet.disabled=true;const disabled=sample();style.sheet.disabled=false;
+              return JSON.stringify(enabled)===JSON.stringify(disabled);
+            }finally{style.sheet.disabled=false;game.className=cls}
+          };
+          return {scope,states,before,after,projectionUnchanged:outside(true),scoringUnchanged:outside(false)};
+        }finally{root.innerHTML=original}
+      });
+      assert.equal(state.scope,'". top top ." "left left right right" ". bottom bottom ."');
+      assert.equal(state.states.length,4);
+      assert.deepEqual(state.after,state.before);
+      assert.ok(state.projectionUnchanged&&state.scoringUnchanged,JSON.stringify(state));
+      const map=Object.fromEntries(state.states.map(c=>[c.pos,c]));
+      const {top,left,right,bottom}=map,near=(a,b)=>Math.abs(a-b)<1.1;
+      assert.ok(bottom.recorder && state.states.filter(c=>c.recorder).length===1);
+      assert.ok(near(top.box.x+top.box.w/2,(left.box.x+right.box.r)/2)&&near(bottom.box.x,top.box.x));
+      assert.ok(near(left.box.y,right.box.y)&&top.box.b<left.box.y&&left.box.b<bottom.box.y&&left.box.r<right.box.x);
+      assert.ok(state.states.every(c=>near(c.box.w,top.box.w)&&near(c.box.h,top.box.h)&&c.box.h<=112),JSON.stringify(state));
+      for(const c of state.states){
+        assert.equal(c.meta,'none');
+        assert.equal(c.labelOverflow,'ellipsis');
+        assert.ok(c.circle.w>=18&&near(c.image.w,c.circle.w)&&c.circle.r<=c.label.x+1&&c.label.w>=9,JSON.stringify(c));
+        assert.ok(c.tag===null||(c.label.r<=c.tag.x+1&&c.tag.r<=c.box.r),JSON.stringify(c));
+        assert.ok(c.wind.b<=c.row.y+1&&c.row.b<=c.money.y+1&&c.money.b<=c.box.b&&c.moneyFits,JSON.stringify(c));
+        assert.ok(c.box.x>=0&&c.box.r<=width+1,JSON.stringify(c));
+      }
+      console.log('PASS portrait live cards, avatar/name and badges, water/balances, projection/scoring scope',width);
+    }
+  }finally{await style.evaluate(e=>e.remove());await page.setViewportSize(original)}
+}
+
 async function check(page,url,html){
   const viewport=page.viewportSize();
   const wide=viewport.width>viewport.height;
@@ -146,6 +218,7 @@ async function check(page,url,html){
   assert.match(await water('#playerStats .pos-left .water'),/244, 207, 216/);
   assert.match(await water('#playerStats .pos-bottom .water'),/191, 231, 210/);
   if(!wide){
+    if(page.viewportSize().width<=600)await compactPortraitSeats(page);
     assert.equal(await page.locator('#playerStats .player-card').count(),4);
     assert.equal(await page.locator('#playerStats .player-card[onclick]').count(),0);
     const before=await page.evaluate(()=>{

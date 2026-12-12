@@ -15191,6 +15191,57 @@ dialog.app-dialog-backdrop::backdrop{background:transparent}
   #roomDashboard .room-dashboard-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 </style>
+
+<style id="mobile-live-seat-projection-parity-20261212">
+/* Only portrait phone live viewers: same compact four-card geometry as projection.
+   Keep shared seat renderer, water level, colours, balances and recording view intact. */
+@media (orientation:portrait) and (max-width:600px){
+  #game.live-viewer-mode:not(.projection-mode) .game-status-card>#playerStats{
+    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-template-rows:repeat(3,minmax(0,1fr))!important;
+    grid-template-areas:". top top ." "left left right right" ". bottom bottom ."!important;
+    align-items:stretch!important;gap:8px!important;margin-top:10px;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats>.player-card{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-sizing:border-box;width:100%;min-width:0;min-height:0;height:clamp(88px,25vw,112px);
+    justify-self:stretch;align-self:stretch;margin:0;padding:3px;
+    border-radius:14px;overflow:hidden;text-align:center;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .player-content{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    width:100%;min-width:0;padding:0;gap:3px;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .player-wind{
+    font-size:11px;line-height:1.2;margin:0;white-space:nowrap;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .recorder-tag{
+    font-size:9px;padding:1px 4px;margin-left:4px;white-space:nowrap;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .player-name{
+    display:flex;align-items:center;justify-content:center;gap:4px;
+    width:100%;min-width:0;font-size:clamp(16px,4.5vw,20px);line-height:1.15;white-space:nowrap;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .avatar-player-name{
+    flex:0 1 auto;min-width:0;max-width:100%;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .avatar-player-circle{
+    --avatar-size:1.22em;flex:none;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .avatar-player-text{
+    min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .dealer-seat-tag{
+    flex-shrink:0;font-size:10px;line-height:1.4;padding:2px 5px;margin-left:0;
+  }
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .current-money{
+    font-size:clamp(18px,5.6vw,26px);line-height:1.1;margin:0;white-space:nowrap;
+    max-width:100%;font-variant-numeric:tabular-nums;letter-spacing:-.02em;
+  }
+  /* Projection shows wind, name/portrait, badges, and balance only. */
+  #game.live-viewer-mode:not(.projection-mode) #playerStats .viewer-player-meta{display:none}
+}
+</style>
 <script src="/room-practice-entry.js" defer></script>
 </body>
 </html>
