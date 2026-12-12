@@ -28,10 +28,20 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.62.1
           npx playwright install --with-deps chromium webkit
       - name: Check phone projection and live viewing
+        run: node .github/tests/projection-check.cjs
+      - name: Compare the same recorder controls on unchanged production source
+        if: always()
+        continue-on-error: true
         run: |
-          node .github/tests/projection-check.cjs
-          node .github/tests/projection-controls-check.cjs
+          git fetch --no-tags --depth=1 origin 0d4ab18e63613014e1a3bb26636f8c34d883cf00
+          git show FETCH_HEAD:index.html > "$RUNNER_TEMP/production-index.html"
+          node .github/tests/projection-controls-check.cjs "$RUNNER_TEMP/production-index.html"
+      - name: Check recorder controls on candidate source
+        if: always()
+        run: node .github/tests/projection-controls-check.cjs
       - name: Check single and series history cashflow
+        if: always()
         run: node .github/tests/history-cashflow-check.cjs
       - name: Check V188 continuation, mobile layout and back navigation
+        if: always()
         run: node .github/tests/v188-navigation-check.cjs
