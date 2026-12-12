@@ -5029,7 +5029,21 @@ function recorderSyncNotice(status,message){
   el.querySelector('button').hidden=status!=='retry'
 }
 function retryRecorderSync(){
-  if(recorderSync&&recorderSync.scope===recorderScope()&&!liveViewerMode&&!finishDetailedGameInFlight)void flushRecorderSync()
+  if(recorderSync&&recorderSync.scope===recorderScope()&&!liveViewerMode&&!finishDetailedGameInFlight)return flushRecorderSync()
+}
+function reportRecorderHandSaved(hand,handNo){
+  const s=recorderSync
+  if(!s||s.scope!==recorderScope()||liveViewerMode)return
+  recorderSyncNotice('busy','已存手機・正在同步…')
+  void retryRecorderSync()?.then(ok=>{
+    if(!ok||recorderSync!==s||s.scope!==recorderScope()||liveViewerMode||hands.at(-1)!==hand||!s.known[handNo])return
+    const message='第 '+handNo+' 把已同步'
+    recorderSyncNotice('synced',message)
+    setTimeout(()=>{
+      const box=document.getElementById('recorderSyncStatus')
+      if(recorderSync===s&&hands.at(-1)===hand&&box?.dataset.state==='synced'&&box.querySelector('span')?.textContent===message)recorderSyncNotice('','')
+    },1800)
+  })
 }
 function assertRecorderScope(s){
   if(recorderSync!==s||s.scope!==recorderScope()||liveViewerMode) throw new Error('記錄中的牌局已切換')
@@ -5138,7 +5152,7 @@ async function flushRecorderSync({quiet=false}={}){
       // Assign the IDs before the first network write and retain them across retries/restarts.
       for(const hand of hands){if(!hand.syncId)hand.syncId=recorderRecordId()}
       if(!persistActiveGame())throw new Error('手機暫時無法保存，請先保留此頁')
-      if(!quiet)recorderSyncNotice('busy','正在同步逐把紀錄…')
+      if(!quiet)recorderSyncNotice('busy','已存手機・正在同步…')
       if(!s.sessionChecked)await attachRecorderSession(s)
       if(s.completed){recorderSyncNotice('','');return true}
       for(;;){
@@ -7828,7 +7842,12 @@ function saveHand(){
 
   if(handSaveInProgress) return
   handSaveInProgress=true
+  const before={balances,seriesCashflowLedger,handsLength:hands.length,roundIndex,repeats,dealer,dealerSeatIndex,roundLeaders,autoEndAfterHand}
+  let localCommitted=false
   try{
+  // The local save is the commit point; retain a rollback state without copying the hand history.
+  balances={...balances}
+  if(seriesCashflowLedger)seriesCashflowLedger=Object.fromEntries(Object.entries(seriesCashflowLedger).map(([name,row])=>[name,{...row}]))
   const beforeBalances=
     {...balances}
 
@@ -8030,12 +8049,10 @@ function saveHand(){
 
   hand.syncBalances={...balances}
   hand.syncRecordedAt=new Date().toISOString()
-  persistActiveGame()
-  retryRecorderSync()
-
-
+  if(!persistActiveGame({quiet:true}))throw new Error('local hand save failed')
+  localCommitted=true
+  reportRecorderHandSaved(hand,hands.length)
   if(autoEndAfterHand){
-    persistActiveGame()
     autoEndAfterHand=false
     alert('北4莊家已下莊，本場牌局完成！')
     finishDetailedGame()
@@ -8082,9 +8099,17 @@ function saveHand(){
 
 
   syncResultButtons()
-
-
   renderGame()
+  } catch(e) {
+    if(localCommitted){
+      console.error('已記錄這一把，但畫面未完整更新',e)
+      alert('這一把已存手機，請勿重複記錄。若畫面沒更新，請回房間再繼續未完成牌局。')
+      return
+    }
+    ;({balances,seriesCashflowLedger,roundIndex,repeats,dealer,dealerSeatIndex,roundLeaders,autoEndAfterHand}=before)
+    hands.length=before.handsLength
+    console.warn('這一把未能保存',e)
+    alert('這一把沒有存成功。已保留你選的結果、玩家和台數，請勿關閉 App，可再按一次「記錄這一把」。')
   } finally {
     handSaveInProgress=false
   }
@@ -9735,13 +9760,20 @@ function activeGameSnapshot({detached=true}={}){
     }:null
   }
 }
-function persistActiveGame(){
+function persistActiveGame({quiet=false}={}){
   if(mode!=='detailed'||!P||P.length!==4||!dealer||liveViewerMode)return false
-  const snapshot=activeGameSnapshot({detached:false})
-  snapshot.resumeStage='game'
-  try{localStorage.setItem(ACTIVE_GAME_KEY,JSON.stringify(snapshot))}
-  catch(e){alert('手機暫時無法保存本局進度，請勿關閉 App。');return false}
-  renderResumeGameCard(snapshot)
+  let snapshot
+  try{
+    snapshot=activeGameSnapshot({detached:false})
+    snapshot.resumeStage='game'
+    localStorage.setItem(ACTIVE_GAME_KEY,JSON.stringify(snapshot))
+  }catch(e){
+    if(!quiet)alert('手機暫時無法保存本局進度，請勿關閉 App。')
+    return false
+  }
+  try{renderResumeGameCard(snapshot)}catch(e){
+    console.warn('已儲存手機進度，續局提示暫未更新',e)
+  }
   return true
 }
 function getActiveGame(){
