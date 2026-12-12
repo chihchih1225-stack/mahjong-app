@@ -5128,7 +5128,7 @@ async function syncRemoteConfirmedHand(s,hand,handNo){
   // The hand may have been explicitly undone while a network request was outstanding.
   if(hands[handNo-1]===hand)s.known[handNo]=saved.id
 }
-async function flushRecorderSync(){
+async function flushRecorderSync({quiet=false}={}){
   const s=recorderSync
   if(!s) return !usesRecorderSync()
   if(s.inFlight)return s.inFlight
@@ -5138,7 +5138,7 @@ async function flushRecorderSync(){
       // Assign the IDs before the first network write and retain them across retries/restarts.
       for(const hand of hands){if(!hand.syncId)hand.syncId=recorderRecordId()}
       if(!persistActiveGame())throw new Error('手機暫時無法保存，請先保留此頁')
-      recorderSyncNotice('busy','正在同步逐把紀錄…')
+      if(!quiet)recorderSyncNotice('busy','正在同步逐把紀錄…')
       if(!s.sessionChecked)await attachRecorderSession(s)
       if(s.completed){recorderSyncNotice('','');return true}
       for(;;){
@@ -6788,7 +6788,8 @@ function cashflowReconciles(){
    只使用目前已載入的 hands / balances，不新增任何 PocketBase polling。
 ========================= */
 const V57_CHEER_EMAIL='treeyu30154@gmail.com'
-async function v57ResolveCheerForRoomPlayers(roomPlayers=[]){
+async function v57ResolveCheerForRoomPlayers(roomPlayers=[],stillCurrent=()=>true){
+  if(!stillCurrent())return ''
   v57CheerUserIds=new Set()
   v57CheerPlayerName=''
   const userIds=[...new Set((roomPlayers||[]).map(p=>p?.user).filter(Boolean))]
@@ -6797,6 +6798,7 @@ async function v57ResolveCheerForRoomPlayers(roomPlayers=[]){
   for(const uid of userIds){
     try{
       const u=await pbRequest(`/api/collections/users/records/${encodeURIComponent(uid)}`)
+      if(!stillCurrent())return ''
       if(String(u?.email||'').trim().toLowerCase()===V57_CHEER_EMAIL){
         v57CheerUserIds.add(uid)
         const rp=(roomPlayers||[]).find(p=>p?.user===uid)
@@ -6910,7 +6912,7 @@ function v56RenderTicker(){
 }
 
 
-function renderGame(){
+function renderGame({draftOnly=false}={}){
 
 
   const roundName=
@@ -7136,14 +7138,12 @@ function renderGame(){
   syncPatterns()
 
 
-  renderLiveStats()
+  renderLiveStats({draftOnly})
 
-
-  renderLiveTrend()
-
-
-  renderHistory()
-
+  if(!draftOnly){
+    renderLiveTrend()
+    renderHistory()
+  }
 
   renderPaymentPreview()
 
@@ -7169,7 +7169,7 @@ function handlePlayerCardClick(player){
     winner=player
     discarder=''
     if(result==='詐胡') fraudTai={}
-    renderGame()
+    renderGame({draftOnly:true})
     return
   }
 
@@ -7196,7 +7196,7 @@ function handlePlayerCardClick(player){
   }
 
 
-  renderGame()
+  renderGame({draftOnly:true})
 }
 
 
@@ -7223,7 +7223,7 @@ function selectWinner(player){
   }
 
 
-  renderGame()
+  renderGame({draftOnly:true})
 
 
 }
@@ -7237,7 +7237,7 @@ function selectDiscarder(player){
   discarder=player
 
 
-  renderGame()
+  renderGame({draftOnly:true})
 
 
 }
@@ -7318,7 +7318,7 @@ function pickResult(
 
 
 
-  renderGame()
+  renderGame({draftOnly:true})
 
 
 }
@@ -7651,10 +7651,15 @@ function gameSeatCardsHtml(players,interactive,viewerCounts=null){
       </div>`
   }).join('')
 }
-function renderLiveStats(){
+function renderLiveStats({draftOnly=false}={}){
   const playerCardsHtml=gameSeatCardsHtml(P,true)
   const liveSeatTable=document.getElementById('playerStats')
   const scoringSeatTable=document.getElementById('seatPicker')
+  if(draftOnly){
+    if(liveSeatTable&&!liveViewerMode)liveSeatTable.innerHTML=playerCardsHtml
+    if(scoringSeatTable)scoringSeatTable.innerHTML=playerCardsHtml
+    return
+  }
   if(liveSeatTable) liveSeatTable.innerHTML=liveViewerMode?v32ViewerStatsHtml():playerCardsHtml
   if(scoringSeatTable) scoringSeatTable.innerHTML=playerCardsHtml
   renderMoneyPie()
@@ -11444,7 +11449,7 @@ function v32StartRecorderHeartbeat(){
   v32HeartbeatTimer=setInterval(async()=>{
     const s=recorderSync
     if(!s?.sessionId||s.scope!==recorderScope()||s.inFlight||s.completed||remoteSessionClosingRequested||liveViewerMode||document.getElementById('game')?.classList.contains('hidden'))return
-    await flushRecorderSync()
+    await flushRecorderSync({quiet:true})
   },15000)
 }
 const V195_LIVE_FRESH_MS=90000
@@ -11909,8 +11914,6 @@ async function v32LoadLiveSession(sessionId,first=false,{force=false}={}){
   const roomPlayers=rosterNeedsRefresh?await loadRoomPlayersList(ss.room):prev.players
   const byId=Object.fromEntries(roomPlayers.map(x=>[x.id,x]))
   if(generation!==liveReadGeneration)return false
-  if(first){try{await v57ResolveCheerForRoomPlayers(roomPlayers)}catch(e){}}
-  if(generation!==liveReadGeneration)return false
   const relationNames=(ss.players||[]).map(id=>canonicalRoomPlayerName(byId[id],roomPlayers)).filter(Boolean)
   if(relationNames.length!==4)throw new Error('本局四位玩家尚未同步完成')
   const officialSeats=v52SeatNamesFromSession(ss,byId,relationNames).map(canonicalPlayerName)
@@ -11922,11 +11925,10 @@ async function v32LoadLiveSession(sessionId,first=false,{force=false}={}){
     if(rosterNeedsRefresh)liveReadCache={...prev,players:roomPlayers,byId,rosterAt:Date.now()}
     return true
   }
-  const items=!force&&prev?.handsSignature===handsSignature?prev.items:await cloudHands(sessionId)
-  if(generation!==liveReadGeneration)return false
-  if(needSeries){
-    try{await v186LoadPreviousSeries(ss,byId,roomPlayers,generation)}catch(e){console.warn('之前各將的逐把紀錄暫時無法讀取',e)}
-  }
+  const [items]=await Promise.all([
+    !force&&prev?.handsSignature===handsSignature?prev.items:cloudHands(sessionId),
+    needSeries?v186LoadPreviousSeries(ss,byId,roomPlayers,generation).catch(e=>console.warn('之前各將的逐把紀錄暫時無法讀取',e)):null
+  ])
   if(generation!==liveReadGeneration)return false
   if(v186PreviousSeriesKey!==seriesKey)v186PreviousSeriesHands=[]
   v186LiveGameNumber=Number(ss.seat_map?._series_index)||1
@@ -11971,6 +11973,10 @@ async function v32LoadLiveSession(sessionId,first=false,{force=false}={}){
   gameStartedAt=ss.started_at||ss.created||gameStartedAt;gameEndedAt=ss.ended_at||''
   liveViewerMode=true;v32ViewingSessionId=sessionId;v52LiveEndedNoticeFor=''
   renderGame();v33StartGameClock();if(first)show('game');v32RenderViewerDashboard()
+  if(first){
+    const stillCurrent=()=>generation===liveReadGeneration&&liveViewerMode&&v32ViewingSessionId===sessionId
+    void v57ResolveCheerForRoomPlayers(roomPlayers,stillCurrent).catch(()=>{})
+  }
   return true
 }
 
@@ -14457,7 +14463,7 @@ function v181RefreshLatestPoint(){
 }
 (function(){
   const originalRender=renderGame;
-  renderGame=function(){const out=originalRender.apply(this,arguments);v181RefreshLatestPoint();return out};
+  renderGame=function(options){const out=originalRender.apply(this,arguments);if(!options?.draftOnly)v181RefreshLatestPoint();return out};
   const originalViewer=v32RenderViewerDashboard;
   v32RenderViewerDashboard=function(){const out=originalViewer.apply(this,arguments);v181RefreshLatestPoint();return out};
   const originalProjection=syncProjectionScorePanel;
@@ -15139,9 +15145,11 @@ html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-
   }
   html body #game.projection-mode:not(.hidden):not(.live-viewer-mode) .projection-undo-hand{min-height:44px;font-size:15px}
   html body #game.phone-projection:not(.live-viewer-mode) #recorderSyncStatus:not([hidden]){
-    position:static;width:auto;box-shadow:none;flex:none;padding:3px 6px;font-size:12px;
+    position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));right:auto;
+    width:max-content;max-width:min(44vw,350px);box-sizing:border-box;
+    margin:0;padding:4px 8px;font-size:12px;overflow-wrap:anywhere;pointer-events:none;
   }
-  #game #recorderSyncStatus button:not([hidden]){min-height:36px}
+  #game #recorderSyncStatus button:not([hidden]){min-height:36px;pointer-events:auto}
 }
 @media (orientation:landscape) and (max-width:690px){
   #game.projection-mode #projectionPhoneDealer{display:none}
