@@ -8281,9 +8281,8 @@ function renderHistory(){
   container.innerHTML=
 
 
-    [...hands]
+    hands.slice(-8)
     .reverse()
-    .slice(0,8)
     .map((hand,offset)=>{
 
 
@@ -9722,11 +9721,12 @@ function aggregateSessions(sessions){
     _attendanceKeys:undefined
   }))
 }
-function activeGameSnapshot(){
+function activeGameSnapshot({detached=true}={}){
+  const data=value=>detached?JSON.parse(JSON.stringify(value)):value
   return {
     savedAt:new Date().toISOString(), currentRoomId, P:[...P], seats:[...seats], selectedStake, mode,
     accountId:pbAuth?.record?.id||'',tableNumber:currentTableNumber,preferredTableNumber:preferredNextTableNumber,
-    balances:{...balances}, sessionOpeningBalances:{...sessionOpeningBalances}, seriesCashflowBase:JSON.parse(JSON.stringify(seriesCashflowBase||{})), seriesCashflowLedger:seriesCashflowLedger?JSON.parse(JSON.stringify(seriesCashflowLedger)):null, hands:JSON.parse(JSON.stringify(hands)), roundIndex, repeats, dealer,
+    balances:{...balances}, sessionOpeningBalances:{...sessionOpeningBalances}, seriesCashflowBase:data(seriesCashflowBase||{}), seriesCashflowLedger:seriesCashflowLedger?data(seriesCashflowLedger):null, hands:data(hands), roundIndex, repeats, dealer,
     dealerSeatIndex, recorderPlayer, roundLeaders:[...roundLeaders], gameStartedAt, gameEndedAt,
     seriesId,seriesGameCount,seriesStartedAt,place:document.getElementById('place')?.value||'',
     recorderSync:recorderSync&&recorderSync.scope===recorderScope()?{
@@ -9737,25 +9737,27 @@ function activeGameSnapshot(){
 }
 function persistActiveGame(){
   if(mode!=='detailed'||!P||P.length!==4||!dealer||liveViewerMode)return false
-  const snapshot=activeGameSnapshot()
+  const snapshot=activeGameSnapshot({detached:false})
   snapshot.resumeStage='game'
   try{localStorage.setItem(ACTIVE_GAME_KEY,JSON.stringify(snapshot))}
   catch(e){alert('手機暫時無法保存本局進度，請勿關閉 App。');return false}
-  renderResumeGameCard()
+  renderResumeGameCard(snapshot)
   return true
 }
 function getActiveGame(){
   try{return JSON.parse(localStorage.getItem(ACTIVE_GAME_KEY)||'null')}catch(e){return null}
 }
 function clearActiveGame(){ recorderSync=null;localStorage.removeItem(ACTIVE_GAME_KEY);renderResumeGameCard() }
-function renderResumeGameCard(){
+function renderResumeGameCard(g=getActiveGame()){
   const card=document.getElementById('resumeGameCard'); if(!card) return
-  const g=getActiveGame()
   if(!g){card.classList.add('hidden');return}
   card.classList.remove('hidden')
   const room=(appData?.rooms||[]).find(r=>r.id===g.currentRoomId)
   const info=document.getElementById('resumeGameInfo')
-  if(info) info.innerHTML=`<b>${room?.name||'未完成牌局'}</b>・${getRoundName(g.roundIndex||0)}・第 ${(g.hands||[]).length+1} 場<br>${(g.P||[]).join('・')}`
+  if(info){
+    const summary=`<b>${escapeHtml(room?.name||'未完成牌局')}</b>・${getRoundName(g.roundIndex||0)}・第 ${(g.hands||[]).length+1} 場<br>${(g.P||[]).map(escapeHtml).join('・')}`
+    if(info.innerHTML!==summary)info.innerHTML=summary
+  }
 }
 function resumeActiveGame(){
   ensureAppData(); const g=getActiveGame(); if(!g){alert('目前沒有未完成牌局');return}
