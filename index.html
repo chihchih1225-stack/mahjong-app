@@ -5101,7 +5101,7 @@ async function attachRecorderSession(s){
   const byNumber=new Map()
   for(const rec of cloud){
     const n=Number(rec.hand_number)
-    if(byNumber.has(n))throw new Error('雲端出現重複把數，已保留本機資料待核對。')
+    if(byNumber.has(n))throw new Error('雲端第 '+n+' 把出現重複，已保留手機資料待核對。')
     byNumber.set(n,rec)
   }
   const acknowledged={}
@@ -5115,6 +5115,23 @@ async function attachRecorderSession(s){
   s.known=acknowledged;s.recover=false;s.sessionChecked=true
   if(!s.completed) v32StartRecorderHeartbeat()
   if(!persistActiveGame())throw new Error('手機暫時無法保存同步進度')
+}
+// 同一雲端牌局的同一把使用同一筆 ID。即使重整、重試或兩個頁面同時送出，主鍵也只允許新增一次。
+async function recorderSlotId(sessionId,handNo){
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mahjong:game_hands:v1:'+sessionId+':'+handNo))
+  const hex=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+  return BigInt('0x'+hex.slice(0,19)).toString(36).slice(-15).padStart(15,'0')
+}
+function sameRecorderUpload(rec,payload){
+  const time=value=>Date.parse(String(value||'').replace(' ','T'))
+  const sameNumbers=(a,b)=>Object.keys(a||{}).length===Object.keys(b||{}).length &&
+    Object.keys(a||{}).every(k=>Object.hasOwn(b||{},k)&&Number(a[k])===Number(b[k]))
+  return rec?.session===payload.session&&Number(rec.hand_number)===payload.hand_number&&
+    ['round','result','dealer','winner','discarder','recorded_by'].every(k=>(rec[k]||'')===(payload[k]||''))&&
+    ['tai','dealer_repeats'].every(k=>Number(rec[k]||0)===Number(payload[k]||0))&&
+    time(rec.recorded_at)===time(payload.recorded_at)&&
+    JSON.stringify([...(rec.patterns||[])].sort())===JSON.stringify([...(payload.patterns||[])].sort())&&
+    sameNumbers(rec.payments,payload.payments)&&sameNumbers(rec.balances_after,payload.balances_after)
 }
 async function syncRemoteConfirmedHand(s,hand,handNo){
   const map=Object.keys(remoteRoomPlayerMap||{}).length?remoteRoomPlayerMap:await loadRoomPlayerMap(currentRoomId)
@@ -5132,14 +5149,27 @@ async function syncRemoteConfirmedHand(s,hand,handNo){
       (hand.balancesBefore?Object.fromEntries(P.map(p=>[p,Number(hand.balancesBefore[p]||0)+Number(hand.changes?.[p]||0)])):{...balances}),
     recorded_by:s.owner,recorded_at:hand.syncRecordedAt||new Date().toISOString()
   }
-  let saved
-  try{saved=await pbRequest(path,{method:'POST',body:JSON.stringify(payload)})}
-  catch(err){
-    try{saved=await pbRequest(path+'/'+encodeURIComponent(hand.syncId))}catch(e){throw err}
+  const id=await recorderSlotId(s.sessionId,handNo)
+  assertRecorderScope(s)
+  if(hands[handNo-1]!==hand)return
+  const filter=`session="${pbFilterValue(s.sessionId)}" && hand_number=${handNo}`
+  const candidates=await pbAllRecords('game_hands',{filter,sort:'created,id'})
+  assertRecorderScope(s)
+  if(hands[handNo-1]!==hand)return
+  if(candidates.length>1)throw new Error('雲端第 '+handNo+' 把出現重複，已保留手機資料待核對。')
+  let saved=candidates[0]
+  if(saved&&!sameRecorderUpload(saved,payload))throw new Error('雲端第 '+handNo+' 把和手機不同，已保留手機資料待核對。')
+  payload.id=saved?.id||id
+  hand.syncId=payload.id
+  if(!persistActiveGame())throw new Error('手機暫時無法保存同步進度')
+  if(!saved){
+    try{saved=await pbRequest(path,{method:'POST',body:JSON.stringify(payload)})}
+    catch(err){
+      try{saved=await pbRequest(path+'/'+encodeURIComponent(payload.id))}catch(e){throw err}
+    }
   }
   assertRecorderScope(s)
-  if(saved?.id!==hand.syncId||!matchCloudHand(saved,s.sessionId,handNo,hand))throw new Error('雲端未能確認這一把')
-  // The hand may have been explicitly undone while a network request was outstanding.
+  if(saved?.id!==payload.id||!sameRecorderUpload(saved,payload))throw new Error('雲端未能確認第 '+handNo+' 把，手機資料已保留')
   if(hands[handNo-1]===hand)s.known[handNo]=saved.id
 }
 async function flushRecorderSync({quiet=false}={}){
@@ -8802,7 +8832,19 @@ async function finishDetailedGameOnce(){
     try{
       if(!await flushRecorderSync()||!remoteSessionId)throw new Error('仍有逐把紀錄沒有同步完成')
       const path='/api/collections/game_sessions/records/'+encodeURIComponent(remoteSessionId)
-      if(!recorderSync.completed)await completeRemoteSession('normal')
+      if(!recorderSync.completed){
+        const remoteHands=await cloudHands(remoteSessionId)
+        const seen=new Set()
+        for(const h of remoteHands){
+          const n=Number(h.hand_number)
+          if(seen.has(n))throw new Error('雲端第 '+n+' 把出現重複，已保留手機資料待核對。')
+          if(recorderSync.known[n]!==h.id||!hands[n-1]||!matchCloudHand(h,remoteSessionId,n,hands[n-1]))
+            throw new Error('雲端第 '+n+' 把與手機不一致，已保留手機資料待核對。')
+          seen.add(n)
+        }
+        if(seen.size!==hands.length)throw new Error('雲端逐把資料未齊，請重試同步後結案。')
+        await completeRemoteSession('normal')
+      }
       const remote=await pbRequest(path)
       if(!sameRecorderSession(remote,recorderSync)||remote.status!=='completed')throw new Error('遠端牌局未成功結案')
       recorderSync.completed=true
