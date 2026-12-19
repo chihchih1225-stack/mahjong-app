@@ -2798,7 +2798,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 
 
   <div class="card room-protected">
-    <div class="toprow"><div><h2>👑 王座更替史</h2><div class="room-stat-help">誰曾經坐上第一名？記錄房間王座一路怎麼換人</div></div></div>
+    <div class="toprow"><div><h2>👑 王座更替史</h2><div class="room-stat-help">連續在位超過 12 小時才列入王座更替史</div></div></div>
     <div id="roomKingHistory"></div>
   </div>
 
@@ -10168,10 +10168,13 @@ function roomKingHistoryHtml(sessions,now=new Date()){
   })
   if(!reigns.length) return '<div class="muted">完成牌局後，這裡會開始記錄王座更替。</div>'
   const fmt=d=>{const x=new Date(d);return `${x.getMonth()+1}/${x.getDate()}`}
-  const currentDuration=kingReignDuration(reigns[reigns.length-1].startAt,now)
-  const displayReigns=[...reigns].reverse()
+  const currentReign=reigns.at(-1)
+  const currentDuration=kingReignDuration(currentReign.startAt,now)
+  const minimumReignMs=12*60*60*1000
+  const displayReigns=reigns.filter(reign=>new Date(reign.endAt??now)-new Date(reign.startAt)>minimumReignMs).reverse()
+  const currentQualified=displayReigns[0]===currentReign
   const items=displayReigns.map((r,i)=>{
-    const isCurrent=i===0
+    const isCurrent=r===currentReign
     const duration=isCurrent?currentDuration:kingReignDuration(r.startAt,r.endAt)
     const extra=i>=3?' v144-king-extra':''
     return `<div class="king-timeline-item${isCurrent?' current':''}${extra}">
@@ -10182,7 +10185,7 @@ function roomKingHistoryHtml(sessions,now=new Date()){
   const toggle=displayReigns.length>3
     ? `<button type="button" class="v144-king-toggle" onclick="const w=this.closest('.v144-king');const on=w.classList.toggle('expanded');this.textContent=on?'收起較早紀錄':'展開全部（還有 ${displayReigns.length-3} 筆）'">展開全部（還有 ${displayReigns.length-3} 筆）</button>`
     : ''
-  return `<div class="king-timeline-wrap v144-king"><div class="king-timeline-summary">王座歷經 ${reigns.length} 任｜現任 ${escapeHtml(currentKing||'—')}｜已在位 ${currentDuration}</div><div class="king-timeline">${items}</div>${toggle}</div>`
+  return `<div class="king-timeline-wrap v144-king"><div class="king-timeline-summary">王座歷經 ${displayReigns.length} 任｜${currentQualified?'現任':'目前領先'} ${escapeHtml(currentKing)}｜已在位 ${currentDuration}${currentQualified?'':'（尚未上榜）'}</div>${items?'<div class="king-timeline">'+items+'</div>':'<div class="muted">目前還沒有上榜紀錄。</div>'}${toggle}</div>`
 }
 
 
