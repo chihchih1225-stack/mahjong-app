@@ -10172,7 +10172,6 @@ function roomKingHistoryHtml(sessions,now=new Date()){
   const currentDuration=kingReignDuration(currentReign.startAt,now)
   const minimumReignMs=12*60*60*1000
   const displayReigns=reigns.filter(reign=>new Date(reign.endAt??now)-new Date(reign.startAt)>minimumReignMs).reverse()
-  const currentQualified=displayReigns[0]===currentReign
   const items=displayReigns.map((r,i)=>{
     const isCurrent=r===currentReign
     const duration=isCurrent?currentDuration:kingReignDuration(r.startAt,r.endAt)
@@ -10185,7 +10184,7 @@ function roomKingHistoryHtml(sessions,now=new Date()){
   const toggle=displayReigns.length>3
     ? `<button type="button" class="v144-king-toggle" onclick="const w=this.closest('.v144-king');const on=w.classList.toggle('expanded');this.textContent=on?'收起較早紀錄':'展開全部（還有 ${displayReigns.length-3} 筆）'">展開全部（還有 ${displayReigns.length-3} 筆）</button>`
     : ''
-  return `<div class="king-timeline-wrap v144-king"><div class="king-timeline-summary">王座歷經 ${displayReigns.length} 任｜${currentQualified?'現任':'目前領先'} ${escapeHtml(currentKing)}｜已在位 ${currentDuration}${currentQualified?'':'（尚未上榜）'}</div>${items?'<div class="king-timeline">'+items+'</div>':'<div class="muted">目前還沒有上榜紀錄。</div>'}${toggle}</div>`
+  return `<div class="king-timeline-wrap v144-king"><div class="king-timeline-summary">王座歷經 ${displayReigns.length} 任</div>${items?'<div class="king-timeline">'+items+'</div>':'<div class="muted">目前還沒有上榜紀錄。</div>'}${toggle}</div>`
 }
 
 
