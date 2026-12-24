@@ -1,6 +1,6 @@
 /* 誰與爭鋒 V202 Service Worker */
-const CACHE_NAME='mahjong-pwa-V202.7-recorder-retry';
-const APP_SHELL=['/','/manifest.webmanifest','/icons/mahjong-animals-180.png','/icons/mahjong-animals-32.png'];
+const CACHE_NAME='mahjong-pwa-V202.8-pink-fa-animals';
+const APP_SHELL=['/','/manifest.webmanifest','/icons/pink-fa-animals-180.png','/icons/pink-fa-animals-32.png'];
 
 
 self.addEventListener('install',event=>{
