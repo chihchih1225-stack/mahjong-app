@@ -10222,7 +10222,7 @@ function roomKingHistoryHtml(sessions,now=new Date()){
     const extra=i>=3?' v144-king-extra':''
     return `<div class="king-timeline-item${isCurrent?' current':''}${extra}">
       <div class="king-timeline-rail"><span class="king-timeline-node"></span></div>
-      <div class="king-timeline-content"><span class="king-timeline-name">${escapeHtml(r.name)}</span>${isCurrent?'<span class="king-timeline-crown">👑</span>':''}<span class="king-timeline-date">${fmt(r.startAt)}</span><span class="king-timeline-amount" style="display:block;font-size:13px;color:#966027;font-weight:800">登基累積 ${money(r.amount)}</span><span class="king-timeline-days">${isCurrent?'已在位 '+duration:duration}</span></div>
+      <div class="king-timeline-content"><span class="king-timeline-name">${escapeHtml(r.name)}</span>${isCurrent?'<span class="king-timeline-crown">👑</span>':''}<span class="king-timeline-date">${fmt(r.startAt)}</span><span class="king-timeline-amount" style="display:block;font-size:13px;color:#966027;font-weight:800">${isCurrent?'目前累積':'登基累積'} ${money(isCurrent?totals[r.name]:r.amount)}</span><span class="king-timeline-days">${isCurrent?'已在位 '+duration:duration}</span></div>
     </div>`
   }).join('')
   const toggle=displayReigns.length>3
