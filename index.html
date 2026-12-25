@@ -6912,12 +6912,50 @@ function nextTickerHonor(){
   tickerHonorLines.push(line)
   return line
 }
+let liveTickerRotation=0,liveTickerTableLines=[]
+function liveTickerTableFacts(last){
+  if(!last)return []
+  const ranking=P.map(name=>({name,net:Number(balances[name]||0)})).sort((a,b)=>b.net-a.net)
+  const [first,second]=ranking
+  const facts=[]
+  if(second&&first.net>second.net){
+    const gap=first.net-second.net
+    facts.push(`🏁 ${first.name} 目前領先・${second.name} 落後 ${gap.toLocaleString()}`)
+  }else if(first&&second&&first.net!==0){
+    const tied=ranking.filter(player=>player.net===first.net)
+    facts.push(`⚡ ${tied.map(player=>player.name).join('、')} 目前並列第一`)
+  }
+  if(dealer&&repeats>0)facts.push(`🔥 ${dealer} 連莊 ${repeats} 次・誰能斷莊？`)
+  return facts
+}
+function liveTickerHandCall(last){
+  if(!last?.winner||!['胡牌','自摸'].includes(last.result))return ''
+  const name=last.winner
+  const net=Number(last.changes?.[name]||0)
+  const amount=net>0?`・${money(net)}`:''
+  const tai=Number(last.tai||0)
+  return last.result==='自摸'
+    ? `💥 ${name} 自摸！${tai} 台${amount}`
+    : `🎯 ${name} 胡了！${last.discarder?last.discarder+' 放槍・':''}${tai} 台${amount}`
+}
 function v187PlayTicker(el,restart=false){
   if(!v187TickerDeck.length){
     v187TickerDeck=v187ShuffleSeats(v187TickerIdle)
     if(v187TickerDeck[0]===v187TickerLast)v187TickerDeck.push(v187TickerDeck.shift())
   }
-  const next=v187TickerPriority.shift()||nextTickerHonor()||v187TickerDeck.shift()
+  const phoneLive=liveViewerMode&&!document.getElementById('game')?.classList.contains('projection-mode')
+  let next=v187TickerPriority.shift()
+  if(!next&&phoneLive){
+    const slot=liveTickerRotation++%4
+    if(slot<2&&liveTickerTableLines.length){
+      next=liveTickerTableLines.shift()
+      liveTickerTableLines.push(next)
+      if(next===v187TickerLast)next=''
+    }
+    if(slot===3)next=nextTickerHonor()
+    next=next||v187TickerDeck.shift()
+  }
+  next=next||nextTickerHonor()||v187TickerDeck.shift()
   el.textContent=next
   v187TickerLast=next
   const width=el.parentElement?.clientWidth||0
@@ -6940,16 +6978,24 @@ function v56RenderTicker(){
       if(!document.hidden&&wrap?.getClientRects().length&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)v187PlayTicker(el)
     },8000)
   }
-  const scope=JSON.stringify([currentRoomId,liveViewerMode?v32ViewingSessionId:gameStartedAt,...P])
+  const phoneLive=liveViewerMode&&!document.getElementById('game')?.classList.contains('projection-mode')
+  const scope=JSON.stringify([currentRoomId,liveViewerMode?v32ViewingSessionId:gameStartedAt,phoneLive,...P])
   const scopeChanged=scope!==v187TickerScope
   const last=hands?.at(-1)
   const key=last?JSON.stringify([hands.length,last.id||last.syncId,last.result,last.winner,last.discarder,last.tai,last.changes]):''
   if(scopeChanged){
     v187TickerScope=scope;v187TickerEventKey='';v187TickerPriority=[];v187TickerDeck=[]
+    liveTickerRotation=0
+    liveTickerTableLines=[]
   }
   if(key!==v187TickerEventKey){
     v187TickerEventKey=key
     v187TickerPriority=v187TickerEvents(last)
+    if(phoneLive){
+      const call=liveTickerHandCall(last)
+      if(call)v187TickerPriority[0]=call
+      liveTickerTableLines=liveTickerTableFacts(last)
+    }
     v187PlayTicker(el,true)
   }else if(scopeChanged||!el.dataset.v187Started){
     v187PlayTicker(el,true)
