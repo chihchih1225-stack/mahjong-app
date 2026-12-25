@@ -1,5 +1,5 @@
 /* 誰與爭鋒 V202 Service Worker */
-const CACHE_NAME='mahjong-pwa-V202.9-throne-history';
+const CACHE_NAME='mahjong-pwa-V202.10-live-ticker';
 const APP_SHELL=['/','/manifest.webmanifest','/icons/pink-fa-animals-180.png','/icons/pink-fa-animals-32.png'];
 
 
