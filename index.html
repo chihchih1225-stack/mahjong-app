@@ -2728,20 +2728,6 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
   </div>
 
 
-  <div class="card room-protected" id="roomPracticeCard" data-practice-room="i2bsu1nrsyxbmmn" hidden>
-    <div class="practice-card-heading">
-      <span class="practice-card-tile" aria-hidden="true">中</span>
-      <div class="practice-card-text">
-        <h2>手癢就來摸</h2>
-        <p class="practice-card-caption">練習局，不計入正式戰績</p>
-      </div>
-      <span class="practice-card-badge">四人試玩</span>
-    </div>
-    <button id="roomPracticeOpen" type="button">進入練習桌</button>
-    <p id="roomPracticeStatus" role="status" aria-live="polite"></p>
-  </div>
-
-
   <div class="card room-protected room-live-card">
     <div class="toprow"><h2>📡 即時牌局</h2><button id="roomLiveRefreshBtn" type="button" class="secondary" onclick="refreshRoomLiveList()">↻ 重新整理</button></div>
     <div id="roomLiveSession"><div class="muted">正在確認目前是否有進行中的牌局…</div></div>
@@ -10819,8 +10805,6 @@ function renderRoomDashboard(loadShared=true,statsOnly=false){
   document.querySelectorAll('[data-room-filter]').forEach(btn=>btn.classList.toggle('active',btn.dataset.roomFilter===roomTimeFilter))
   v150SyncCustomRange()
   document.getElementById('roomDashboardTitle').textContent=room.name
-  const practiceCard=document.getElementById('roomPracticeCard')
-  if(practiceCard) practiceCard.hidden=!room.pocketbase||room.id!==practiceCard.dataset.practiceRoom
   const inviteEl=document.getElementById('roomInviteCodeDisplay'); if(inviteEl) inviteEl.innerHTML=room.invite_code?`<span>邀請碼 <b>${room.invite_code}</b></span><button type="button" class="link" style="margin-left:8px;padding:5px 9px" onclick="shareCurrentRoom()" aria-label="分享房間邀請">↗ 分享</button>`:''
   if(!statsOnly){
     syncCurrentRoomMembers()
@@ -15374,6 +15358,5 @@ dialog.app-dialog-backdrop::backdrop{background:transparent}
   #game.live-viewer-mode:not(.projection-mode) #playerStats .viewer-player-meta{display:none}
 }
 </style>
-<script src="/room-practice-entry.js" defer></script>
 </body>
 </html>
