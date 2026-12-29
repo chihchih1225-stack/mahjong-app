@@ -68,4 +68,4 @@ export function createPracticePilot({env=process.env,fetchImpl=fetch}={}){
  };
 }
 
-export default {fetch:createPracticePilot()};
+export default {fetch:()=>failure(410,'practice_retired')};
