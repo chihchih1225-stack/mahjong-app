@@ -1314,18 +1314,18 @@ input{
 .projection-only-launch{justify-content:flex-end;margin:0 0 8px}
 .projection-only-launch .projection-btn{font-size:12px;padding:8px 12px}
 #game.projection-mode .projection-only-launch{display:none}
-#game:not(.projection-mode) #seatPicker.player-stats{gap:6px;margin-top:6px}
-#game:not(.projection-mode) #seatPicker .player-card{min-height:78px;border-radius:15px}
-#game:not(.projection-mode) #seatPicker .player-card.pos-top,
-#game:not(.projection-mode) #seatPicker .player-card.pos-bottom{width:min(72%,220px)}
-#game:not(.projection-mode) #seatPicker .player-content{padding:8px 10px}
-#game:not(.projection-mode) #seatPicker .player-wind{font-size:10px;margin-bottom:1px}
-#game:not(.projection-mode) #seatPicker .player-name{font-size:13px}
-#game:not(.projection-mode) #seatPicker .current-money{font-size:18px;margin-top:3px}
-#game:not(.projection-mode) #seatPicker .net,
-#game:not(.projection-mode) #seatPicker .water-label,
-#game:not(.projection-mode) #seatPicker .winrate{display:none}
-#game:not(.projection-mode) #seatPicker .leader-crown{font-size:15px}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats).player-stats{gap:6px;margin-top:6px}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card{min-height:78px;border-radius:15px}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card.pos-top,
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card.pos-bottom{width:min(72%,220px)}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-content{padding:8px 10px}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-wind{font-size:10px;margin-bottom:1px}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-name{font-size:13px}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .current-money{font-size:18px;margin-top:3px}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .net,
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .water-label,
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .winrate{display:none}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .leader-crown{font-size:15px}
 #game:not(.projection-mode) .seat-picker-wrap{margin:4px 0 10px}
 #game:not(.projection-mode) .seat-picker-title{margin-bottom:5px}
 .goal-list{display:grid;gap:12px}
@@ -1361,14 +1361,14 @@ body:has(#game:not(.hidden)) > header{display:none !important}
   #game:not(.projection-mode) .game-entry-card{padding:10px 12px;margin-bottom:8px}
   #game:not(.projection-mode) .entry-title{font-size:15px;margin:0 0 3px}
   #game:not(.projection-mode) .seat-picker-wrap{margin:1px 0 5px}
-  #game:not(.projection-mode) #seatPicker.player-stats{gap:4px;margin-top:2px}
-  #game:not(.projection-mode) #seatPicker .player-card{min-height:60px;border-radius:13px}
-  #game:not(.projection-mode) #seatPicker .player-card.pos-top,
-  #game:not(.projection-mode) #seatPicker .player-card.pos-bottom{width:min(66%,190px)}
-  #game:not(.projection-mode) #seatPicker .player-content{padding:5px 8px}
-  #game:not(.projection-mode) #seatPicker .player-wind{font-size:9px}
-  #game:not(.projection-mode) #seatPicker .player-name{font-size:12px}
-  #game:not(.projection-mode) #seatPicker .current-money{font-size:15px;margin-top:1px}
+  #game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats).player-stats{gap:4px;margin-top:2px}
+  #game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card{min-height:60px;border-radius:13px}
+  #game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card.pos-top,
+  #game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card.pos-bottom{width:min(66%,190px)}
+  #game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-content{padding:5px 8px}
+  #game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-wind{font-size:9px}
+  #game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-name{font-size:12px}
+  #game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .current-money{font-size:15px;margin-top:1px}
   #game:not(.projection-mode) .game-entry-card h3{font-size:12px;margin:6px 0 4px}
   #game:not(.projection-mode) .choice{padding:8px 3px;border-radius:11px;font-size:12px}
   #game:not(.projection-mode) .tai-box{padding:6px 8px;border-radius:13px;margin-top:6px!important}
@@ -1548,7 +1548,7 @@ body:has(#game:not(.hidden)) > header{display:none !important}
 .player-card.dealer-seat{background:linear-gradient(180deg,#fff7f7 0%,#ffeaea 100%);border:4px solid #e25555 !important;box-shadow:0 0 0 4px rgba(226,85,85,.16),0 8px 20px rgba(160,52,52,.14) !important}
 .player-card.dealer-seat .player-name{font-weight:950;color:#a92f2f}
 .dealer-seat-tag{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;padding:2px 8px;border-radius:999px;background:#e25555;color:#fff;font-size:10px;font-weight:950;line-height:1.5;vertical-align:middle;box-shadow:0 2px 5px rgba(160,52,52,.18)}
-#game:not(.projection-mode) #seatPicker .player-card.dealer-seat{border-width:4px !important}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card.dealer-seat{border-width:4px !important}
 #game.projection-mode #playerStats .player-card.dealer-seat{border:5px solid #e25555 !important;box-shadow:0 0 0 5px rgba(226,85,85,.18),0 8px 24px rgba(160,52,52,.16) !important}
 
 
@@ -1611,8 +1611,8 @@ body:has(#game:not(.hidden)) > header{display:none !important}
 .room-player-option.selected{background:#f4f1ef;color:#aaa09a;cursor:default}
 .room-player-option-badge{font-size:10px;font-weight:900;padding:4px 7px;border-radius:999px;background:#edf8f2;color:#5f806d;white-space:nowrap}
 .room-player-option-badge.guest{background:#f6f0ff;color:#78658f}
-#game:not(.projection-mode) #seatPicker .player-card:not(.dealer-seat){border:2px solid transparent!important;box-shadow:0 6px 16px rgba(90,96,105,.07)!important}
-#game:not(.projection-mode) #seatPicker .player-card.pick-winner:not(.dealer-seat),#game:not(.projection-mode) #seatPicker .player-card.pick-discarder:not(.dealer-seat){border-color:transparent!important;box-shadow:0 6px 16px rgba(90,96,105,.07)!important}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card:not(.dealer-seat){border:2px solid transparent!important;box-shadow:0 6px 16px rgba(90,96,105,.07)!important}
+#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card.pick-winner:not(.dealer-seat),#game:not(.projection-mode) :is(#seatPicker,.live-viewer-mode #playerStats) .player-card.pick-discarder:not(.dealer-seat){border-color:transparent!important;box-shadow:0 6px 16px rgba(90,96,105,.07)!important}
 #game:not(.projection-mode) .tai-number{font-size:34px!important}
 #game:not(.projection-mode) .tai-btn{font-size:15px!important;font-weight:900!important;padding:10px 4px!important}
 
@@ -2080,23 +2080,8 @@ html body #game .cashflow-table td.neg{color:#c64f62!important;font-weight:800!i
 <!-- 誰與爭鋒 V49：房間聊天室（PocketBase chat_messages） -->
 
 
-<style id="v106-live-seat-map-fix">
-/* V106：直播位置圖與計分座位一致，東下／南右／西上／北左。 */
-#game.live-viewer-mode:not(.projection-mode) #playerStats{
-  display:grid!important;
-  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-  grid-template-areas:
-    "top top"
-    "left right"
-    "bottom bottom"!important;
-  gap:8px 10px!important;
-  align-items:center!important;
-}
-#game.live-viewer-mode:not(.projection-mode) #playerStats .viewer-player-card.pos-top{grid-area:top;justify-self:center;width:min(76%,280px)}
-#game.live-viewer-mode:not(.projection-mode) #playerStats .viewer-player-card.pos-left{grid-area:left;width:100%}
-#game.live-viewer-mode:not(.projection-mode) #playerStats .viewer-player-card.pos-right{grid-area:right;width:100%}
-#game.live-viewer-mode:not(.projection-mode) #playerStats .viewer-player-card.pos-bottom{grid-area:bottom;justify-self:center;width:min(76%,280px)}
-
+<style>
+#game.live-viewer-mode:not(.projection-mode) #playerStats{display:grid!important}
 </style>
 
 
@@ -3328,7 +3313,7 @@ html body #game.projection-mode:not(.live-viewer-mode) .game-chart-card .legend-
 
 
   <div id="projectionScorePanel" class="card projection-score-panel">
-    <div class="projection-score-title"><b>✍️ 這一把</b><span id="projectionScoreHint">選結果後直接點座位</span></div>
+    <div class="projection-score-title"><b>✍️ 這一把</b><span id="projectionScoreHint">選結果後直接點座位</span><span id="projectionHandSaved" role="status" hidden></span></div>
     <div class="projection-result-row">
       <button type="button" data-proj-result="胡牌" onclick="projectionPickResult('胡牌')">胡牌</button>
       <button type="button" data-proj-result="自摸" onclick="projectionPickResult('自摸')">自摸</button>
@@ -4914,6 +4899,11 @@ function buildSeatMap(roomPlayerMap={}){
 }
 
 
+// Store the scoring screen's confirmed totals by room-player ID in the active session.
+function liveBalancesByPlayerId(roomPlayerMap,totals){
+  return Object.fromEntries(P.map(name=>[roomPlayerMap[name]?.id,Number(totals[name]||0)]).filter(([id])=>id))
+}
+
 async function createRemoteGameSession(){
   const scope=recorderSync
   if(!scope)return null
@@ -4966,6 +4956,7 @@ async function createRemoteGameSession(){
       if(pid) openingBalancesById[pid]=Number(sessionOpeningBalances[name]||0)
     })
     sessionPayload.final_balances=openingBalancesById
+    sessionPayload.seat_map._live_balances=liveBalancesByPlayerId(map,hands[0]?.balancesBefore||balances)
     if(playerIds.length===4) sessionPayload.players=playerIds
     if(dealerId) sessionPayload.dealer=dealerId
     let rec
@@ -5199,6 +5190,8 @@ async function flushRecorderSync({quiet=false}={}){
         assertRecorderScope(s)
         const length=hands.length, latest=hands[length-1]
         const syncedSeatMap=buildSeatMap(map)
+        syncedSeatMap._live_balances=liveBalancesByPlayerId(map,balances)
+        syncedSeatMap._live_round_leaders=roundLeaders.map(name=>map[name]?.id).filter(Boolean)
         // Keep participants from earlier legs in the snapshot sent to live viewers.
         syncedSeatMap._series_cashflow_snapshot=buildCashflowMatrix(hands,cashflowParticipantNames(P,seriesCashflowLedger||seriesCashflowBase))
         await pbRequest('/api/collections/game_sessions/records/'+encodeURIComponent(s.sessionId),{
@@ -7705,13 +7698,12 @@ function getPlayerWind(player){
 
 
 
-function gameSeatCardsHtml(players,interactive,viewerCounts=null){
+function gameSeatCardsHtml(players,interactive){
   const maxBalance=Math.max(...players.map(p=>Number(balances[p]||0)))
   return players.map(player=>{
     // V86：直播同步瞬間即使某個舊名稱沒有對到，也先以 0 顯示，不能整頁炸掉。
     const net=Number(balances[player]||0)
     const height=getWaterHeight(net)
-    const c=viewerCounts?.[player]
     const waterClass=net>0?'high':net<0?'low':'neutral'
     const selection=interactive?
       'data-player="'+escapeHtml(player)+'" onclick="handlePlayerCardClick(this.dataset.player)"':''
@@ -7722,9 +7714,8 @@ function gameSeatCardsHtml(players,interactive,viewerCounts=null){
         <div class="water ${waterClass}" style="height:${height}%"></div>
         <div class="player-content">
           <div class="player-wind">${getPlayerWind(player)}家${player===recorderPlayer?'<span class="recorder-tag">記錄者</span>':''}${won?`<span class="player-pick-tag win">${result==='詐胡'?'詐胡':result==='自摸'?'自摸':'胡牌'}</span>`:''}${lost?'<span class="player-pick-tag discard">放槍</span>':''}</div>
-          <div class="player-name">${playerNameHtml(player,{source:interactive?'room':'live'})}${interactive&&roundLeaders.includes(player)?'<span class="leader-crown" title="目前局冠軍">👑</span>':''}${player===dealer?`<span class="dealer-seat-tag">${repeats>0?'莊・連'+repeats:'莊'}</span>`:''}</div>
+          <div class="player-name">${playerNameHtml(player,{source:interactive?'room':'live'})}${roundLeaders.includes(player)?'<span class="leader-crown" title="目前局冠軍">👑</span>':''}${player===dealer?`<span class="dealer-seat-tag">${repeats>0?'莊・連'+repeats:'莊'}</span>`:''}</div>
           <div class="current-money">${net>=0?'+':''}$${net.toLocaleString()}</div>
-          ${c?`<div class="viewer-player-meta">胡 ${c.win}・自摸 ${c.self}・放槍 ${c.discard}</div>`:''}
         </div>
       </div>`
   }).join('')
@@ -8115,6 +8106,7 @@ function saveHand(){
   hand.syncRecordedAt=new Date().toISOString()
   if(!persistActiveGame({quiet:true}))throw new Error('local hand save failed')
   localCommitted=true
+  showSavedHandFeedback(hand)
   reportRecorderHandSaved(hand,hands.length)
   if(autoEndAfterHand){
     autoEndAfterHand=false
@@ -11593,25 +11585,15 @@ async function syncCurrentRoomLiveSession(){
     box.innerHTML=`<div class="notice ok"><b>🟢 牌局進行中</b><br>${escapeHtml(ss.round||'牌局')}・第 ${Number(ss.hand_number||1)} 把</div><button class="primary" style="margin-top:10px" onclick="openLiveSession('${ss.id}')">👀 觀看直播</button>`
   }catch(e){ box.innerHTML='<div class="muted">目前無法讀取即時牌局。</div>' }
 }
-function v32ViewerStatsHtml(projected=document.getElementById('game')?.classList.contains('projection-mode')){
-  if(projected)return gameSeatCardsHtml(seats,false)
-  const counts=Object.fromEntries(P.map(p=>[p,{win:0,self:0,discard:0}]))
-  hands.forEach(h=>{
-    if(h.result==='胡牌'&&counts[h.winner]) counts[h.winner].win++
-    if(h.result==='自摸'&&counts[h.winner]) counts[h.winner].self++
-    if(h.result==='胡牌'&&counts[h.discarder]) counts[h.discarder].discard++
-  })
-
-
-  // Use the same four water-level seat cards in portrait and projection.
-  return gameSeatCardsHtml(seats,false,counts)
+function v32ViewerStatsHtml(){
+  return gameSeatCardsHtml(seats,false)
 }
-function v187HandBalanceSnapshot(hand){
+function v187HandBalanceSnapshot(hand,resolveName=canonicalPlayerName){
   const raw=hand?.balancesAfter||hand?.syncBalances||hand?.balances_after
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return null
   const values=Object.create(null)
   for(const [name,value] of Object.entries(raw)){
-    const key=canonicalPlayerName(name)
+    const key=resolveName(name)
     if(key&&value!==null&&value!==''&&Number.isFinite(Number(value)))values[key]=(values[key]||0)+Number(value)
   }
   return Object.keys(values).length?values:null
@@ -11620,12 +11602,12 @@ function v187DisplayHandBalances(snapshot,players=Object.keys(snapshot||{})){
   if(!snapshot)return ''
   return players.filter(p=>Object.hasOwn(snapshot,p)).map(p=>`${escapeHtml(p)} ${snapshot[p]===0?'$0':money(snapshot[p])}`).join('｜')
 }
-function v187LiveCurrentBalances(players,opening,items){
+function v187LiveCurrentBalances(players,opening,items,resolveName=canonicalPlayerName){
   const out=Object.fromEntries(players.map(p=>[p,Number(opening[p]||0)]))
   items.forEach(h=>{
-    const snapshot=v187HandBalanceSnapshot(h)
+    const snapshot=v187HandBalanceSnapshot(h,resolveName)
     const delta=Object.create(null)
-    Object.entries(h.payments||{}).forEach(([p,n])=>{const key=canonicalPlayerName(p);delta[key]=(delta[key]||0)+Number(n||0)})
+    Object.entries(h.payments||{}).forEach(([p,n])=>{const key=resolveName(p);delta[key]=(delta[key]||0)+Number(n||0)})
     players.forEach(p=>{
       out[p]=snapshot&&Object.hasOwn(snapshot,p)?snapshot[p]:out[p]+Number(delta[p]||0)
     })
@@ -11695,7 +11677,7 @@ function renderViewerProjectionState(){
   const back=document.getElementById('liveViewerBackBtn')
   if(back)back.style.display=projected?'none':'block'
   const stats=document.getElementById('playerStats')
-  if(stats)stats.innerHTML=v32ViewerStatsHtml(projected)
+  if(stats)stats.innerHTML=v32ViewerStatsHtml()
   const projection=document.getElementById('projectionBottom')
   if(projection){
     projection.style.display=projected?'none':'flex'
@@ -11908,15 +11890,33 @@ syncCurrentRoomMembers = async function(){
 let v52LiveEndedNoticeFor=''
 
 
-function v52SeatNamesFromSession(ss,byId,fallbackNames=[]){
+function v52SeatNamesFromSession(ss,resolveName,fallbackNames=[]){
   const sm=ss?.seat_map||{}
-  const ordered=['東','南','西','北'].map(w=>{
-    const v=sm?.[w]
-    if(!v) return ''
-    if(typeof v==='string') return canonicalPlayerName(byId[v]?.display_name||v)
-    return canonicalPlayerName(byId[v.player_id]?.display_name||v.name||'')
-  }).filter(Boolean)
-  return ordered.length===4?ordered:[...fallbackNames]
+  const ordered=winds.map(wind=>{
+    const seat=sm[wind]
+    if(typeof seat==='string')return resolveName(seat)
+    const linkedName=resolveName(seat?.player_id)
+    return fallbackNames.includes(linkedName)?linkedName:resolveName(seat?.name)
+  })
+  return new Set(ordered).size===4&&ordered.every(name=>fallbackNames.includes(name))?ordered:[...fallbackNames]
+}
+
+// Legacy hand totals use display names. Prefer room-player IDs and map older
+// display names to the same player used by the roster and the seat map.
+function livePlayerNameResolver(ss,byId,roomPlayers){
+  const aliases=new Map(roomPlayers.map(player=>[
+    canonicalPlayerName(player.display_name),canonicalRoomPlayerName(player,roomPlayers)
+  ]))
+  for(const wind of winds){
+    const seat=ss.seat_map?.[wind]
+    const name=canonicalRoomPlayerName(byId[seat?.player_id],roomPlayers)
+    if(seat?.name&&name)aliases.set(canonicalPlayerName(seat.name),name)
+  }
+  return value=>{
+    if(!value)return ''
+    const name=canonicalPlayerName(value)
+    return canonicalRoomPlayerName(byId[value],roomPlayers)||aliases.get(name)||name
+  }
 }
 
 
@@ -12024,7 +12024,8 @@ async function v32LoadLiveSession(sessionId,first=false,{force=false}={}){
   if(generation!==liveReadGeneration)return false
   const relationNames=(ss.players||[]).map(id=>canonicalRoomPlayerName(byId[id],roomPlayers)).filter(Boolean)
   if(relationNames.length!==4)throw new Error('本局四位玩家尚未同步完成')
-  const officialSeats=v52SeatNamesFromSession(ss,byId,relationNames).map(canonicalPlayerName)
+  const resolveName=livePlayerNameResolver(ss,byId,roomPlayers)
+  const officialSeats=v52SeatNamesFromSession(ss,resolveName,relationNames)
   const handsSignature=JSON.stringify([ss.hand_number,ss.seat_map?._series_cashflow_snapshot])
   const signature=JSON.stringify([handsSignature,ss.room,ss.stake,ss.round,ss.recorder,ss.dealer,ss.dealer_repeats,ss.seat_map,ss.final_balances,relationNames,officialSeats])
   const seriesKey=ss.room+':'+(ss.seat_map?._series_id||'')+':'+ss.id
@@ -12045,16 +12046,17 @@ async function v32LoadLiveSession(sessionId,first=false,{force=false}={}){
   globalThis.mahjongAvatars?.rememberLiveSeats(ss,byId,roomPlayers)
   P=[...relationNames]
   seats=[...officialSeats]
-  dealer=canonicalPlayerName(byId[ss.dealer]?.display_name||officialSeats[0]||relationNames[0])
+  dealer=resolveName(ss.dealer)||officialSeats[0]
   dealerSeatIndex=Math.max(0,seats.indexOf(dealer))
   const savedRecorderIndex=winds.indexOf(ss.seat_map?._recorder_wind)
   const recorderId=(ss.players||[]).find(id=>ss.recorder && byId[id]?.user===ss.recorder)
   const recorderName=recorderId?canonicalRoomPlayerName(byId[recorderId],roomPlayers):''
   recorderPlayer=officialSeats[savedRecorderIndex]||
     (officialSeats.includes(recorderName)?recorderName:officialSeats[0])
+  roundLeaders=(ss.seat_map?._live_round_leaders||[]).map(resolveName).filter(name=>P.includes(name))
   roundIndex=Math.max(0,['東1','東2','東3','東4','南1','南2','南3','南4','西1','西2','西3','西4','北1','北2','北3','北4'].indexOf(ss.round))
   repeats=Number(ss.dealer_repeats||0)
-  hands=items.map(h=>({id:h.id,balancesAfter:v187HandBalanceSnapshot(h),round:h.round,result:({win:'胡牌',selfdraw:'自摸',draw:'流局',fraud:'詐胡'})[h.result]||h.result,winner:canonicalRoomPlayerName(byId[h.winner],roomPlayers),discarder:canonicalRoomPlayerName(byId[h.discarder],roomPlayers),tai:Number(h.tai||0),patterns:h.patterns||[],changes:h.payments||{},dealer:canonicalPlayerName(byId[h.dealer]?.display_name||dealer),repeats:Number(h.dealer_repeats||0)}))
+  hands=items.map(h=>({id:h.id,balancesAfter:v187HandBalanceSnapshot(h,resolveName),round:h.round,result:({win:'胡牌',selfdraw:'自摸',draw:'流局',fraud:'詐胡'})[h.result]||h.result,winner:canonicalRoomPlayerName(byId[h.winner],roomPlayers),discarder:canonicalRoomPlayerName(byId[h.discarder],roomPlayers),tai:Number(h.tai||0),patterns:h.patterns||[],changes:v187HandBalanceSnapshot({balancesAfter:h.payments},resolveName)||{},dealer:resolveName(h.dealer)||dealer,repeats:Number(h.dealer_repeats||0)}))
 
 
   // V106：真正執行中的 V52 直播載入器也必須讀提款機資料。
@@ -12065,17 +12067,14 @@ async function v32LoadLiveSession(sessionId,first=false,{force=false}={}){
   liveCashflowSnapshot=mergeLiveCashflowSnapshot(seriesCashflowBase,ss.seat_map?._series_cashflow_snapshot)
 
 
-  sessionOpeningBalances=Object.fromEntries(P.map(n=>[n,0]))
-  const openingById=(ss.final_balances && typeof ss.final_balances==='object')?ss.final_balances:{}
-  Object.entries(openingById).forEach(([playerId,value])=>{
-    const name=canonicalPlayerName(byId[playerId]?.display_name||'')
-    if(name && Object.prototype.hasOwnProperty.call(sessionOpeningBalances,name)){
-      sessionOpeningBalances[name]=Number(value||0)
-    }
-  })
+  const opening=v187HandBalanceSnapshot({balancesAfter:ss.final_balances},resolveName)||{}
+  sessionOpeningBalances=Object.fromEntries(P.map(name=>[name,opening[name]??0]))
+  const liveTotals=v187HandBalanceSnapshot({balancesAfter:ss.seat_map?._live_balances},resolveName)
+  // Older scoring clients still send per-hand snapshots and opening balances.
+  balances=liveTotals&&P.every(name=>Object.hasOwn(liveTotals,name))
+    ?Object.fromEntries(P.map(name=>[name,liveTotals[name]]))
+    :v187LiveCurrentBalances(P,sessionOpeningBalances,items,resolveName)
 
-
-  balances=v187LiveCurrentBalances(P,sessionOpeningBalances,items)
   selectedStake=ss.stake||selectedStake||'100/20'
   currentRule=stakeRules[selectedStake]||stakeRules['100/20']
   gameStartedAt=ss.started_at||ss.created||gameStartedAt;gameEndedAt=ss.ended_at||''
@@ -13221,7 +13220,7 @@ html body #game.projection-mode .cashflow-table td{
 <script>
 /* ===== V116：PWA 自動更新（主畫面圖示不需刪除重裝） ===== */
 (function(){
-  const APP_VERSION='V202'
+  const APP_VERSION='V202.13'
   let refreshing=false
   let updatePromptOpen=false
 
@@ -14106,15 +14105,33 @@ function v124OpenMemberSessionDetail(id){showSessionDetail(id,document.getElemen
 function v125ToggleFinalSign(btn){const input=btn?.previousElementSibling;if(!input)return;const n=Number(input.value)||0;input.value=String(n===0?0:-n);checkBalance();input.dispatchEvent(new Event('input',{bubbles:true}))}
 
 
-/* 最新一筆計分：使用既有 hands，不增加整頁固定高度。 */
+let savedHandFeedback=null
+let savedHandFeedbackTimer
+function showSavedHandFeedback(hand){
+  savedHandFeedback=hand
+  clearTimeout(savedHandFeedbackTimer)
+  savedHandFeedbackTimer=setTimeout(()=>{
+    savedHandFeedback=null
+    v125RenderLatestHand()
+  },2600)
+}
+
+/* 最新一筆計分：沿用原本欄位顯示確認，按鈕位置不變。 */
 function v125RenderLatestHand(){
-  let box=document.getElementById('v125LatestHand');const anchor=document.getElementById('calculationPreview');if(!anchor)return
-  if(!box){box=document.createElement('div');box.id='v125LatestHand';box.className='notice v125-latest-hand';anchor.insertAdjacentElement('afterend',box)}
+  let box=document.getElementById('v125LatestHand');const anchor=document.querySelector('.game-entry-card button[onclick="saveHand()"]');if(!anchor)return
+  if(!box){box=document.createElement('div');box.id='v125LatestHand';box.className='notice v125-latest-hand';box.setAttribute('role','status');anchor.insertAdjacentElement('afterend',box)}
   const h=Array.isArray(hands)&&hands.length?hands[hands.length-1]:null
+  const showSaved=!liveViewerMode&&!!h&&h===savedHandFeedback
+  box.classList.toggle('is-saved',showSaved)
+  const projectionSaved=document.getElementById('projectionHandSaved')
+  if(projectionSaved){
+    projectionSaved.hidden=!showSaved
+    projectionSaved.textContent=showSaved?`✓ 已記分・${[h.winner,h.result].filter(Boolean).join(' ')}`:''
+  }
   if(!h){box.textContent='最新一筆：尚未記錄';const projectionLatest=document.getElementById('projectionLatestHand');if(projectionLatest)projectionLatest.textContent=box.textContent;return}
   const rule=stakeRules[selectedStake];const bracket=(h.result==='胡牌'||h.result==='自摸')&&rule&&Number(rule.tai)>0&&Number.isFinite(Number(h.tai))?`（${Number(rule.base)/Number(rule.tai)+Number(h.tai)}）`:''
   const changes=Object.entries(h.changes||{}).filter(([,v])=>Number(v)!==0).map(([n,v])=>`${n} ${Number(v)>0?'+':''}${Number(v).toLocaleString()}${bracket}`).join('・')
-  box.textContent=`最新一筆｜${h.round||''} ${h.winner?`${h.winner} ${h.result||''}`:(h.result||'')}｜${changes||'—'}`
+  box.textContent=`${showSaved?'✓ 已記分':'最新一筆'}｜${h.round||''} ${h.winner?`${h.winner} ${h.result||''}`:(h.result||'')}｜${changes||'—'}`
   const projectionLatest=document.getElementById('projectionLatestHand');if(projectionLatest)projectionLatest.textContent=box.textContent
 }
 const v125OldRenderHistory=renderHistory
@@ -15308,55 +15325,10 @@ dialog.app-dialog-backdrop::backdrop{background:transparent}
 }
 </style>
 
-<style id="mobile-live-seat-projection-parity-20261212">
-/* Only portrait phone live viewers: same compact four-card geometry as projection.
-   Keep shared seat renderer, water level, colours, balances and recording view intact. */
-@media (orientation:portrait) and (max-width:600px){
-  #game.live-viewer-mode:not(.projection-mode) .game-status-card>#playerStats{
-    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-    grid-template-rows:repeat(3,minmax(0,1fr))!important;
-    grid-template-areas:". top top ." "left left right right" ". bottom bottom ."!important;
-    align-items:stretch!important;gap:8px!important;margin-top:10px;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats>.player-card{
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    box-sizing:border-box;width:100%;min-width:0;min-height:0;height:clamp(88px,25vw,112px);
-    justify-self:stretch;align-self:stretch;margin:0;padding:3px;
-    border-radius:14px;overflow:hidden;text-align:center;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .player-content{
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    width:100%;min-width:0;padding:0;gap:3px;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .player-wind{
-    font-size:11px;line-height:1.2;margin:0;white-space:nowrap;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .recorder-tag{
-    font-size:9px;padding:1px 4px;margin-left:4px;white-space:nowrap;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .player-name{
-    display:flex;align-items:center;justify-content:center;gap:4px;
-    width:100%;min-width:0;font-size:clamp(16px,4.5vw,20px);line-height:1.15;white-space:nowrap;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .avatar-player-name{
-    flex:0 1 auto;min-width:0;max-width:100%;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .avatar-player-circle{
-    --avatar-size:1.22em;flex:none;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .avatar-player-text{
-    min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .dealer-seat-tag{
-    flex-shrink:0;font-size:10px;line-height:1.4;padding:2px 5px;margin-left:0;
-  }
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .current-money{
-    font-size:clamp(18px,5.6vw,26px);line-height:1.1;margin:0;white-space:nowrap;
-    max-width:100%;font-variant-numeric:tabular-nums;letter-spacing:-.02em;
-  }
-  /* Projection shows wind, name/portrait, badges, and balance only. */
-  #game.live-viewer-mode:not(.projection-mode) #playerStats .viewer-player-meta{display:none}
-}
+<style>
+#game #v125LatestHand.is-saved{background:#e0f5e9!important;border-color:#badcc9!important;color:#174c38;font-weight:850}
+#game #projectionHandSaved:not([hidden]){font-size:14px!important;color:#fff;background:#235c45;border-radius:5px;padding:0 5px;font-weight:850}
+#game .projection-score-title:has(#projectionHandSaved:not([hidden])) #projectionScoreHint{display:none}
 </style>
 </body>
 </html>
